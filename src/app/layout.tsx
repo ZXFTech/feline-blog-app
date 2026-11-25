@@ -11,6 +11,7 @@ import { PomodoroProvider } from "@/providers/PomodoroProvider";
 import { ThemeProvider, ThemeScript } from "@/components/theme-provider";
 import { headers } from "next/headers";
 import { BlogReadingNavigation } from "@/lib/blog/navigation";
+import { DEFAULT_THEME, themeAttributes } from "@/lib/design-theme";
 import { getSdkConfiguration } from "@/lib/auth/sdk/config";
 import { assertBusinessReady } from "@/lib/auth/sdk/business";
 import { redirect } from "next/navigation";
@@ -75,7 +76,7 @@ export default async function RootLayout({
     : null;
 
   return (
-    <html lang="zh-cn" suppressHydrationWarning>
+    <html lang="zh-cn" {...themeAttributes(DEFAULT_THEME)} suppressHydrationWarning>
       <Head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </Head>

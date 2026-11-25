@@ -1,0 +1,103 @@
+@layer brand {
+  /* ---- Theme: dark ---- */
+  :is(:root, [data-theme-preview])[data-design-theme="feline"][data-theme="dark"] {
+    color-scheme: dark;
+    --background: #212121;
+    --code-keyword: #c4b5fd;
+    --code-string: #a7d7ad;
+    --code-comment: #9ca3af;
+    --foreground: #b3b3b3;
+    --card: #212121;
+    --card-foreground: #b3b3b3;
+    --popover: #212121;
+    --popover-foreground: #b3b3b3;
+    --primary: #046582;
+    --primary-foreground: #ffffff;
+    --secondary: #212121;
+    --secondary-foreground: #b3b3b3;
+    --muted: #404040;
+    --muted-foreground: #808080;
+    --accent: #046582;
+    --accent-foreground: #ffffff;
+    --destructive: #ff6d24;
+    --border: #000000;
+    --input: #000000;
+    --ring: #046582;
+    --neu-light: #303030;
+    --neu-dark: #121212;
+    --calendar-day-hover-bg: #444444;
+    --calendar-day-active-bg: var(--muted);
+    --calendar-day-selected-bg: color-mix(in oklch, var(--primary), white 10%);
+    --calendar-day-focus-ring: color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+
+  /* ---- Theme: sugar ---- */
+  :is(
+      :root,
+      [data-theme-preview]
+    )[data-design-theme="feline"][data-theme="light"][data-theme-preset="sugar"] {
+    color-scheme: light;
+    --background: #f0cfd0;
+    --code-keyword: #6a3162;
+    --code-string: #235c3a;
+    --code-comment: #68575a;
+    --foreground: #09060a;
+    --card: #f0cfd0;
+    --card-foreground: #09060a;
+    --popover: #f0cfd0;
+    --popover-foreground: #09060a;
+    --primary: #046582;
+    --primary-foreground: #ffffff;
+    --secondary: #f0cfd0;
+    --secondary-foreground: #09060a;
+    --muted: #ffb8bb;
+    --muted-foreground: #6b5a5c;
+    --accent: #046582;
+    --accent-foreground: #ffffff;
+    --destructive: #f05000;
+    --border: #c47f82;
+    --input: #c47f82;
+    --ring: #046582;
+    --neu-light: #ffeeef;
+    --neu-dark: #ccb0b1;
+    --calendar-day-hover-bg: color-mix(in oklch, var(--background), white 10%);
+    --calendar-day-active-bg: var(--muted);
+    --calendar-day-selected-bg: color-mix(in oklch, var(--primary), white 10%);
+    --calendar-day-focus-ring: color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+
+  /* ---- Theme: warm ---- */
+  :is(
+      :root,
+      [data-theme-preview]
+    )[data-design-theme="feline"][data-theme="light"][data-theme-preset="warm"] {
+    color-scheme: light;
+    --background: #fedfa8;
+    --code-keyword: #65356e;
+    --code-string: #355b30;
+    --code-comment: #6d4a7a;
+    --foreground: #3c095a;
+    --card: #fedfa8;
+    --card-foreground: #3c095a;
+    --popover: #fedfa8;
+    --popover-foreground: #3c095a;
+    --primary: #046582;
+    --primary-foreground: #ffffff;
+    --secondary: #fedfa8;
+    --secondary-foreground: #3c095a;
+    --muted: #ffcc70;
+    --muted-foreground: #6d4a7a;
+    --accent: #046582;
+    --accent-foreground: #ffffff;
+    --destructive: #f05000;
+    --border: #d8be90;
+    --input: #d8be90;
+    --ring: #046582;
+    --neu-light: #ffffc2;
+    --neu-dark: #d8be90;
+    --calendar-day-hover-bg: color-mix(in oklch, var(--background), white 10%);
+    --calendar-day-active-bg: var(--muted);
+    --calendar-day-selected-bg: color-mix(in oklch, var(--primary), white 10%);
+    --calendar-day-focus-ring: color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+}

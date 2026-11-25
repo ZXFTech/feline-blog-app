@@ -18,7 +18,9 @@
 | `src/db/*Action.ts`        | 带有 `"use server"` 的领域数据操作     |
 | `src/lib/auth/userAuth.ts` | 当前用户和角色权限检查                 |
 | `src/lib/auth/center/ops.ts` | 独立凭证鉴权、部署身份核验及去敏运行摘要 |
-| `src/app/globals.css`      | 唯一全局样式入口、主题 token 和通用工具 |
+| `src/app/globals.css`      | 唯一全局样式入口、导入和级联层顺序 |
+| `src/design-system/feline/`、`src/themes/` | 基础 token、Tailwind 映射和主题差异 |
+| `src/app/application.css` | 通用工具、过渡和应用级样式 |
 | `src/providers/PomodoroProvider.tsx` | 登录会话内唯一的番茄钟控制器与共享状态 |
 
 ## Conventions
@@ -34,6 +36,7 @@
 - `/internal/ops/status` 先校验独立 `OPS_STATUS_READ_SECRET`，再读取数据库。仅允许精确路径、无查询参数且无 Origin 的 GET；未授权返回 404，已授权的其他方法返回 405，故障只返回固定 503 结果码，不记录驱动错误原文。
 - Vercel 来源地址仅信任合法的 `x-real-ip`，忽略其他转发别名；缺失或非法地址使用共同的未知来源限流桶，不跳过限流。
 - 组件统一复用 `src/components/ui` 的基础组件、`NeuSurface` 和 `NeuPanel`，并用 `cn` 合并类名，不要恢复已删除的旧 Neu 组件家族。
+- 修改主题、组件或布局时，按[设计规范索引](../design-system/guidelines/index.md)查阅适用条款和对应样式源码。
 - 新增或调整可视组件时同步维护 Album 注册表、对应的安全本地演示和覆盖审计；展示样例不得调用生产 Action、API 或真实用户数据。
 - Blog 详情、编辑预览与 Album 展示共用 `src/components/Blog/BlogMarkdown.tsx` 和 `CodeBlock.tsx`；排版、间距及复制与换行控件遵循 [spec 0012](../docs/specs/0012-blog-content-codeblock/index.md)，不要在消费端维护另一套正文或代码块规则。
 - Blog 目录和进度共用以 `articleKey` 隔离的 `BlogReading` 实例，仅从实例内的 `.blog-markdown` 收集 H1 至 H6，并按实际滚动根计算正文进度；详情与 Album 复用，Album 传入 `isolated`。接口与边界见 [spec 0013](../docs/specs/0013-blog-toc-reading-progress/index.md)。

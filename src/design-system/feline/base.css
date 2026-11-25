@@ -1,0 +1,46 @@
+@layer theme {
+  /* ---- Theme: light (default) ---- */
+  :root,
+  [data-theme-preview][data-design-theme="feline"][data-theme="light"][data-theme-preset="default"] {
+    color-scheme: light;
+    --background: #dbdbdb;
+    --code-keyword: #5b3c88;
+    --code-string: #285c37;
+    --code-comment: #4c555f;
+    --foreground: #343434;
+    --card: #dbdbdb;
+    --card-foreground: #343434;
+    --popover: #dbdbdb;
+    --popover-foreground: #343434;
+    --primary: #046582;
+    --primary-foreground: #ffffff;
+    --secondary: #dbdbdb;
+    --secondary-foreground: #343434;
+    --muted: #c6c6c6;
+    --muted-foreground: #6b6b6b;
+    --accent: #046582;
+    --accent-foreground: #ffffff;
+    --destructive: #f05000;
+    --border: #bababa;
+    --input: #bababa;
+    --ring: #046582;
+    --neu-light: #fcfcfc;
+    --neu-dark: #bababa;
+    --calendar-day-hover-bg: color-mix(in oklch, var(--background), white 10%);
+    --calendar-day-active-bg: var(--muted);
+    --calendar-day-selected-bg: color-mix(in oklch, var(--primary), white 10%);
+    --calendar-day-focus-ring: color-mix(in oklch, var(--ring) 50%, transparent);
+
+    --radius: 0.5rem;
+
+    /* Fixed status colors (shared across all themes) */
+    --status-success: #00b23c;
+    --status-success-fg: #ffffff;
+    --status-info: #0077b2;
+    --status-info-fg: #ffffff;
+    --status-warning: #f5830a;
+    --status-warning-fg: #ffffff;
+    --status-error: #f05000;
+    --status-error-fg: #ffffff;
+  }
+}

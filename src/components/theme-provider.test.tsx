@@ -5,14 +5,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { themeAttributes } from "@/lib/design-theme";
 
 describe("ThemeProvider", () => {
   beforeEach(() => {
     localStorage.clear();
     document.documentElement.className = "";
+    for (const [name, value] of Object.entries(themeAttributes("light"))) {
+      document.documentElement.setAttribute(name, value);
+    }
   });
 
-  it("persists and applies the selected theme class", async () => {
+  it("persists and applies the selected theme attributes", async () => {
     render(
       <ThemeProvider>
         <ThemeSwitcher />
@@ -20,13 +24,14 @@ describe("ThemeProvider", () => {
     );
     await userEvent.click(screen.getByRole("radio", { name: "Sugar" }));
     expect(localStorage.getItem("donmiss-theme")).toBe("sugar");
-    expect(document.documentElement).toHaveClass("sugar");
-    expect(document.documentElement).not.toHaveClass("dark", "warm");
+    expect(document.documentElement).toHaveAttribute("data-design-theme", "feline");
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");
+    expect(document.documentElement).toHaveAttribute("data-theme-preset", "sugar");
   });
 
   it("restores the persisted theme in both the document and switcher state", async () => {
     localStorage.setItem("donmiss-theme", "warm");
-    document.documentElement.classList.add("warm");
+    document.documentElement.setAttribute("data-theme-preset", "warm");
 
     render(
       <ThemeProvider>
@@ -35,7 +40,8 @@ describe("ThemeProvider", () => {
     );
 
     expect(await screen.findByRole("radio", { name: "Warm", checked: true })).toBeVisible();
-    expect(document.documentElement).toHaveClass("warm");
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");
+    expect(document.documentElement).toHaveAttribute("data-theme-preset", "warm");
   });
 
   it("uses the noli swatch radio group", () => {
@@ -63,7 +69,8 @@ describe("ThemeProvider", () => {
       );
 
       fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
-      expect(document.documentElement).toHaveClass("dark", "theme-transitioning");
+      expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+      expect(document.documentElement).toHaveClass("theme-transitioning");
 
       vi.advanceTimersByTime(799);
       expect(document.documentElement).toHaveClass("theme-transitioning");
@@ -88,7 +95,9 @@ describe("ThemeProvider", () => {
       act(() => vi.advanceTimersByTime(500));
       fireEvent.click(screen.getByRole("radio", { name: "Warm" }));
       act(() => vi.advanceTimersByTime(799));
-      expect(document.documentElement).toHaveClass("warm", "theme-transitioning");
+      expect(document.documentElement).toHaveAttribute("data-theme", "light");
+      expect(document.documentElement).toHaveAttribute("data-theme-preset", "warm");
+      expect(document.documentElement).toHaveClass("theme-transitioning");
 
       act(() => vi.advanceTimersByTime(1));
       expect(document.documentElement).not.toHaveClass("theme-transitioning");
@@ -125,7 +134,8 @@ describe("ThemeProvider", () => {
     );
 
     expect(await screen.findByRole("radio", { name: "Light", checked: true })).toBeVisible();
-    expect(document.documentElement).not.toHaveClass("dark", "sugar", "warm");
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");
+    expect(document.documentElement).toHaveAttribute("data-theme-preset", "default");
   });
 
   it("covers: AC-4 rejects theme consumers outside the provider", () => {

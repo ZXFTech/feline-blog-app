@@ -1,5 +1,6 @@
 import { CircleAlert, CloudOff, CloudUpload } from "lucide-react";
 import { NeuSurface } from "@/components/ui/neu-surface";
+import { Button } from "@/components/ui/button";
 import { formatDateHeading } from "@/lib/pomodoro/calendar";
 import type { PomodoroHistoryRecord } from "@/types/pomodoro";
 import PomodoroList from "./PomodoroList";
@@ -15,6 +16,7 @@ interface PomodoroHistoryPanelProps {
   failedCount: number;
   conflictCount: number;
   pausedReason: string | null;
+  onRetry: () => void;
 }
 
 export default function PomodoroHistoryPanel({
@@ -28,10 +30,14 @@ export default function PomodoroHistoryPanel({
   failedCount,
   conflictCount,
   pausedReason,
+  onRetry,
 }: PomodoroHistoryPanelProps) {
   const heading = formatDateHeading(selectedDateKey, todayKey);
   return (
     <section className="flex h-full min-h-0 flex-col gap-3" aria-labelledby="history-title">
+      <h2 id="history-title" className="sr-only">
+        番茄钟历史
+      </h2>
       <div className="shrink-0 space-y-3" aria-live="polite" aria-atomic="true">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -67,11 +73,14 @@ export default function PomodoroHistoryPanel({
           </NeuSurface>
         ) : null}
         {error ? (
-          <NeuSurface className="p-6 text-destructive" role="alert">
-            {error}
+          <NeuSurface className="flex flex-col items-start gap-2 p-6">
+            <p className="text-destructive" role="alert">
+              {error}
+            </p>
+            <Button onClick={onRetry}>重试读取历史</Button>
           </NeuSurface>
         ) : null}
-        {!loading || records.length > 0 ? (
+        {(!loading && !error) || records.length > 0 ? (
           <PomodoroList dataSource={records} timeZone={timeZone} />
         ) : null}
       </div>

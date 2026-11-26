@@ -140,7 +140,7 @@ function PomodoroWorkspace({ userId }: { userId: string }) {
           [key]: {
             records: current[key]?.records ?? [],
             status: "error",
-            error: "无法读取这个月的番茄记录，请稍后重试",
+            error: "无法读取这个月的番茄记录。",
             requestId,
           },
         }));
@@ -302,6 +302,7 @@ function PomodoroWorkspace({ userId }: { userId: string }) {
             failedCount={failedItems.length}
             conflictCount={conflicts.length}
             pausedReason={failedItems.find((item) => item.lastError)?.lastError ?? null}
+            onRetry={() => void loadMonth(selectedMonth)}
           />
         }
         rightSideBar={

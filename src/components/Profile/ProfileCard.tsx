@@ -3,21 +3,18 @@ import Image from "next/image";
 
 import {
   LogoGithub,
-  LogoGmail,
   LogoMysql,
   LogoNextjs,
   LogoNodejs,
-  LogoQQ,
-  LogoQQMail,
   LogoReact,
   LogoSass,
   LogoSteam,
   LogoTailwind,
   LogoUniApp,
   LogoVue,
-  LogoWeChat,
 } from "../Logo/svg";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 // const welcome = [
 //   "有朋自远方来, 不亦乐乎",
@@ -27,6 +24,7 @@ import { Button } from "@/components/ui/button";
 // ];
 
 export const ProfileCard = () => {
+  const socialLinkClass = cn(buttonVariants(), "rounded-full! p-1!");
   // 先放页面上, 后续放到数据库里
   return (
     <div className="profile-container relative mx-2 flex flex-col px-4 h-full gap-4">
@@ -64,16 +62,16 @@ export const ProfileCard = () => {
         </div>
       </div>
       <div className="dedication   rounded-lg flex flex-col items-center justify-center text-sm text-white! relative">
-        <div className="w-[600px] relative rounded-2xl overflow-hidden">
+        <div className="w-full max-w-[600px] relative rounded-2xl overflow-hidden">
           <div className="neon-green absolute right-[16%] top-[41%] rounded-full w-4 h-4"></div>
           <Image
-            className=""
+            className="h-auto w-full"
             src={"/traffic-light.png"}
             alt="traffic-light"
             width={600}
             height={500}
           />
-          <div className="flex flex-col items-start justify-center absolute left-[10%] top-[35%]">
+          <div className="flex flex-col items-start justify-center absolute inset-x-[10%] top-[35%]">
             <span>欢迎你，远方的朋友。</span>
             <span>市井喧阗，车马填咽。</span>
             <span>愿你</span>
@@ -83,32 +81,24 @@ export const ProfileCard = () => {
       </div>
 
       <div className="connect flex gap-4 justify-center items-center">
-        <Button className="rounded-full! p-1! border-">
-          <LogoWeChat className="h-6 w-6 cursor-pointer" />
-        </Button>
-        <Button className="rounded-full! p-1! border-">
-          <LogoQQ className="h-6 w-6 cursor-pointer" />
-        </Button>
-        <Button className="rounded-full! p-1! border-">
-          <LogoQQMail className="h-6 w-6 cursor-pointer" />
-        </Button>
-        <Button className="rounded-full! p-1! border-">
-          <LogoGmail className="h-6 w-6 cursor-pointer" />
-        </Button>
-        <Button className="rounded-full! p-1! border-">
-          <a href="https://github.com/ZXFTech" target="_blank" rel="noopener noreferrer">
-            <LogoGithub className="h-6 w-6 cursor-pointer" />
-          </a>
-        </Button>
-        <Button className="rounded-full! p-1! border-">
-          <a
-            href="https://steamcommunity.com/profiles/76561198257471864/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <LogoSteam className="h-6 w-6 cursor-pointer" />
-          </a>
-        </Button>
+        <a
+          aria-label="GitHub 主页"
+          className={socialLinkClass}
+          href="https://github.com/ZXFTech"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <LogoGithub className="size-6!" aria-hidden="true" />
+        </a>
+        <a
+          aria-label="Steam 主页"
+          className={socialLinkClass}
+          href="https://steamcommunity.com/profiles/76561198257471864/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <LogoSteam className="size-6!" aria-hidden="true" />
+        </a>
       </div>
     </div>
   );

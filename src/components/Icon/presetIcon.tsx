@@ -14,14 +14,8 @@ export const IconSpinner: FC<Partial<IconProps>> = (props) => {
 export const IconNeonCat = ({ prefetch }: { prefetch?: boolean }) => {
   return (
     <div className="cursor-pointer icon-neon-cat">
-      <Link href="/playground" prefetch={prefetch}>
-        <Image
-          src="/neoncat.svg"
-          alt="neoncat-icon"
-          width={48}
-          height={48}
-          className="w-10 neon-light"
-        />
+      <Link href="/" prefetch={prefetch} aria-label="neon cat 首页">
+        <Image src="/neoncat.svg" alt="" width={48} height={48} className="w-10 neon-light" />
       </Link>
     </div>
   );

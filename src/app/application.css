@@ -1376,6 +1376,13 @@ html[dir="rtl"],
   animation: neonGlowGreen 2s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .profile-container .cursor,
+  .dedication .neon-green {
+    animation: none;
+  }
+}
+
 .uni-app-color {
   color: #2a9938;
 }

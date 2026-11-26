@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { usePathname, useRouter } from "next/navigation";
 import { neuSurface } from "@/components/ui/neu-surface";
-import { DailyData, WorkoutData } from "@/app/daily/page";
+import type { DailyData, WorkoutData } from "@/app/daily/page";
 import { cn } from "@/lib/utils";
 
 interface WeeklyViewProps {
@@ -20,11 +20,16 @@ interface DaySummary {
   activities?: WorkoutData[];
 }
 
+function offsetDate(date: Date, days: number) {
+  const result = new Date(date);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result;
+}
+
 export function getStartOfWeek(date: Date): Date {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = d.getDate() - day;
-  return new Date(d.setDate(diff));
+  const start = offsetDate(date, -date.getUTCDay());
+  start.setUTCHours(0, 0, 0, 0);
+  return start;
 }
 
 export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: WeeklyViewProps) {
@@ -46,8 +51,7 @@ export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: Weekly
   useEffect(() => {
     const summary: DaySummary[] = [];
     for (let i = 0; i < 7; i++) {
-      const currentDate = new Date(weekStart);
-      currentDate.setDate(currentDate.getDate() + i);
+      const currentDate = offsetDate(weekStart, i);
       const dateStr = currentDate.toISOString().split("T")[0];
 
       const daySessions = weeklyStatus.find((s) => s.date?.toISOString().split("T")[0] === dateStr);
@@ -96,8 +100,9 @@ export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: Weekly
         <div className="flex min-w-0 grow items-center justify-between gap-1">
           <Button
             materialIcon="Chevron_Left"
+            aria-label="上一周"
             onClick={() => {
-              const startOfWeek = new Date(weekStart.setDate(weekStart.getDate() - 7));
+              const startOfWeek = offsetDate(weekStart, -7);
               setWeekStart(startOfWeek);
               onWeekChanged(startOfWeek);
             }}
@@ -107,17 +112,20 @@ export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: Weekly
             {weekStart.toLocaleDateString("en-US", {
               month: "short",
               day: "numeric",
+              timeZone: "UTC",
             })}{" "}
             -{" "}
-            {new Date(weekStart.getTime() + 6 * 24 * 60 * 60 * 1000).toLocaleDateString("en-US", {
+            {offsetDate(weekStart, 6).toLocaleDateString("en-US", {
               month: "short",
               day: "numeric",
+              timeZone: "UTC",
             })}
           </h3>
           <Button
             materialIcon="Chevron_Right"
+            aria-label="下一周"
             onClick={() => {
-              const startOfWeek = new Date(weekStart.setDate(weekStart.getDate() + 7));
+              const startOfWeek = offsetDate(weekStart, 7);
               onWeekChanged(startOfWeek);
               setWeekStart(startOfWeek);
             }}
@@ -128,7 +136,7 @@ export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: Weekly
           className="h-5 shrink-0 m-0!"
           materialIcon="Today"
           onClick={() => {
-            const startOfWeek = getStartOfWeek(selectedDate);
+            const startOfWeek = getStartOfWeek(new Date());
             setWeekStart(startOfWeek);
             onWeekChanged(startOfWeek);
             router.replace(`${pathname}?date=${new Date().toISOString().split("T")[0]}`);
@@ -159,7 +167,7 @@ export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: Weekly
                 <span className="text-xs font-semibold text-muted-foreground">
                   {dayLabels[index]}
                 </span>
-                <span className="text-xs font-medium">{new Date(day.date).getDate()}</span>
+                <span className="text-xs font-medium">{new Date(day.date).getUTCDate()}</span>
               </div>
 
               <div className="flex flex-wrap gap-1 grow items-center content-start">

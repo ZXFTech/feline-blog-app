@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Identity } from "@user-center/next-better-auth/server";
-const mocks = vi.hoisted(() => ({ user: vi.fn(), state: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: vi.fn(), state: vi.fn(), configuration: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/db/client", () => ({
   default: { user: { findUnique: mocks.user }, authInstallState: { findUnique: mocks.state } },
 }));
 vi.mock("@/lib/auth/sdk/config", () => ({
-  getSdkConfiguration: () => ({ manifest: { issuer: "https://center.example.test/api/auth" } }),
+  getSdkConfiguration: mocks.configuration,
 }));
 import {
   assertBusinessReady,
@@ -15,6 +15,7 @@ import {
   readInstallation,
   resolveBusinessUser,
 } from "./business";
+import { localActivationEvidence, onlineLocalBinding } from "./online-local";
 const identity: Identity = {
   issuer: "https://center.example.test/api/auth",
   subject: "subject",
@@ -53,6 +54,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.user.mockResolvedValue(row());
   mocks.state.mockResolvedValue(ready());
+  mocks.configuration.mockReturnValue({ manifest: { issuer: identity.issuer } });
 });
 it("maps only the stable auth user ID and confirmed business columns", async () => {
   const result = await resolveBusinessUser(identity, {
@@ -96,6 +98,46 @@ it("rejects missing state and a ready state bound to a different receipt generat
 it("keeps business closed before activation", async () => {
   mocks.state.mockResolvedValue({ ...ready(), phase: "awaiting_restore" });
   await expect(assertBusinessReady()).rejects.toThrow("INITIALIZATION_PENDING");
+});
+it("accepts a local activation only for the dedicated 3445 runtime and matching evidence", async () => {
+  const binding = onlineLocalBinding;
+  const configuration = {
+    environment: { runtimeEnvironment: "development", targetEnvironment: "production" },
+    manifest: { issuer: binding.issuer, platformOrigin: binding.origin },
+    database: {
+      hostname: binding.databaseHost,
+      port: binding.databasePort,
+      database: binding.database,
+      username: binding.runtimeRole,
+    },
+  };
+  const local = {
+    ...ready(),
+    phase: "ready_local",
+    rootIssuer: binding.issuer,
+    restoreRunId: null,
+    restoreRun: null,
+    activationPlanDigest: null,
+    activationEvidenceRef: localActivationEvidence,
+    activationEvidenceSha256: "b".repeat(64),
+  };
+  mocks.configuration.mockReturnValue(configuration);
+  mocks.state.mockResolvedValue(local);
+  await expect(assertBusinessReady()).resolves.toBeUndefined();
+
+  mocks.state.mockResolvedValue({ ...local, activationEvidenceSha256: "e".repeat(64) });
+  await expect(assertBusinessReady()).rejects.toThrow("AUTH_UNAVAILABLE");
+  mocks.state.mockResolvedValue(local);
+  mocks.configuration.mockReturnValue({
+    ...configuration,
+    database: { ...configuration.database, port: 54331 },
+  });
+  await expect(assertBusinessReady()).rejects.toThrow("AUTH_UNAVAILABLE");
+  mocks.configuration.mockReturnValue({
+    ...configuration,
+    environment: { ...configuration.environment, runtimeEnvironment: "production" },
+  });
+  await expect(assertBusinessReady()).rejects.toThrow("AUTH_UNAVAILABLE");
 });
 it("limits initialization account access without granting a role by email", async () => {
   const state = await readInstallation();

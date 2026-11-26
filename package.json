@@ -29,6 +29,7 @@
     "auth:sdk:online:db:setup": "tsx ./scripts/auth-rebuild/online.ts db-setup",
     "auth:sdk:online:db:check": "tsx ./scripts/auth-rebuild/online.ts db-check",
     "auth:sdk:online:db:migrate": "tsx ./scripts/auth-rebuild/online.ts db-migrate",
+    "auth:sdk:online:initialize": "tsx ./scripts/auth-rebuild/online.ts initialize",
     "auth:sdk:online:dev": "tsx ./scripts/auth-rebuild/online.ts dev",
     "test:sdk:ui": "playwright test --config playwright.sdk.config.ts",
     "dev": "tsx ./scripts/database/local-postgres/cli.ts dev",

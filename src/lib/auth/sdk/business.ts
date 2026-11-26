@@ -2,8 +2,9 @@ import "server-only";
 import db from "@/db/client";
 import type { Identity, ResolutionContext } from "@user-center/next-better-auth/server";
 import { getSdkConfiguration } from "@/lib/auth/sdk/config";
+import { bootstrapEmail } from "@/lib/auth/sdk/bootstrap-policy";
+import { isOnlineLocalConfiguration, localActivationEvidence } from "@/lib/auth/sdk/online-local";
 
-export const bootstrapEmail = "zxf_tech@outlook.com";
 export class SdkHostError extends Error {
   constructor(
     public readonly code:
@@ -76,7 +77,7 @@ export async function readInstallation(client: Pick<typeof db, "authInstallState
   });
   if (
     !state ||
-    !["awaiting_root", "awaiting_restore", "ready"].includes(state.phase) ||
+    !["awaiting_root", "awaiting_restore", "ready", "ready_local"].includes(state.phase) ||
     !Number.isSafeInteger(state.revision) ||
     state.revision < 0 ||
     !state.targetGeneration
@@ -103,11 +104,25 @@ export async function readInstallation(client: Pick<typeof db, "authInstallState
       state.restoreRun.targetUserId !== state.rootUserId)
   )
     throw new SdkHostError("AUTH_UNAVAILABLE");
+  if (
+    state.phase === "ready_local" &&
+    (!isOnlineLocalConfiguration(getSdkConfiguration()) ||
+      state.restoreRunId !== null ||
+      state.activationPlanDigest !== null ||
+      !state.activatedAt ||
+      state.activationEvidenceRef !== localActivationEvidence ||
+      state.activationEvidenceSha256 !== state.bootstrapPlanDigest)
+  )
+    throw new SdkHostError("AUTH_UNAVAILABLE");
   return state;
 }
+export function isBusinessReady(
+  state: Pick<Awaited<ReturnType<typeof readInstallation>>, "phase">
+) {
+  return state.phase === "ready" || state.phase === "ready_local";
+}
 export async function assertBusinessReady() {
-  if ((await readInstallation()).phase !== "ready")
-    throw new SdkHostError("INITIALIZATION_PENDING");
+  if (!isBusinessReady(await readInstallation())) throw new SdkHostError("INITIALIZATION_PENDING");
 }
 export async function assertProfileStage(identity: Identity) {
   const state = await readInstallation();

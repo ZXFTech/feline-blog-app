@@ -7,6 +7,8 @@ import {
   onlineTarget as target,
   onlineDirectory,
   onlineServerConfiguration,
+  legacyOnlineBindings,
+  resolveProfilesPath,
 } from "./online-target";
 import { privateDirectory, privateConfigFile } from "./files";
 
@@ -18,103 +20,83 @@ export const registrationForOnline = () =>
   });
 export async function readOnlineInputs() {
   const directory = onlineDirectory();
-  const values = dotenv.parse(await privateConfigFile(path.join(directory, ".env.blog.local")));
-  if (
-    path.resolve(values.USER_CENTER_CONFIG_FILE ?? "") !==
-    path.join(directory, "integration.profiles.json")
-  )
-    throw Error("ONLINE_CONFIG_PATH_REJECTED");
-  const profiles = JSON.parse(
-    (await privateConfigFile(path.join(directory, "integration.profiles.json"))).toString("utf8")
+  const envFile = path.join(directory, ".env.blog.local");
+  const values = dotenv.parse(await privateConfigFile(envFile));
+  const profileFile = resolveProfilesPath(envFile, values.USER_CENTER_CONFIG_FILE ?? "");
+  const bindings = [target, legacyOnlineBindings].find(
+    ({ configFile }) => profileFile === path.join(directory, configFile)
   );
-  return { values, profiles };
+  if (!bindings) throw Error("ONLINE_CONFIG_PATH_REJECTED");
+  const profiles = JSON.parse((await privateConfigFile(profileFile)).toString("utf8"));
+  return { values, profiles, bindings };
 }
 export async function prepareOnlineConfiguration() {
   const directory = onlineDirectory();
-  try {
-    await fs.lstat(directory);
-    throw Error("ONLINE_CONFIGURATION_ALREADY_EXISTS");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  await privateDirectory(directory);
-  const example = JSON.parse(await fs.readFile("config/user-center.profiles.example.json", "utf8"));
-  const profiles = {
-    ...example,
-    centers: { production: target.issuer },
-    runtimes: {
-      development: {
-        platformOrigin: target.origin,
-        sessionSecretEnv: target.sessionSecretEnv,
-        clients: { production: { clientId: "", clientSecretEnv: target.clientSecretEnv } },
-        database: {
-          urlEnv: target.databaseUrlEnv,
-          hostname: "127.0.0.1",
-          port: target.databasePort,
-          database: target.database,
-          username: target.runtimeRole,
-        },
-      },
-    },
-  };
-  await fs.writeFile(
-    path.join(directory, "integration.profiles.json"),
-    JSON.stringify(profiles, null, 2) + "\n",
-    { flag: "wx", mode: 0o600 }
-  );
-  const ca = await fs.readFile(".feline-blog/auth-rebuild/local/tls/rootCA.pem", "utf8");
-  const entries: Record<string, string> = {
-    USER_CENTER_CONFIG_FILE: path.join(directory, "integration.profiles.json"),
-    USER_CENTER_RUNTIME_ENVIRONMENT: "development",
-    USER_CENTER_TARGET_ENVIRONMENT: "production",
-    [target.sessionSecretEnv]: randomBytes(48).toString("base64url"),
-    [target.clientSecretEnv]: "",
-    [target.databaseUrlEnv]: "",
-    PLATFORM_DEVELOPMENT_POSTGRES_SSL_CA: ca,
-    NODE_EXTRA_CA_CERTS: path.resolve(".feline-blog/auth-rebuild/local/tls/rootCA.pem"),
-    POSTGRES_POOL_MAX: "5",
-    POSTGRES_CONNECT_TIMEOUT_MS: "10000",
-    POSTGRES_QUERY_TIMEOUT_MS: "10000",
-  };
-  await fs.writeFile(
-    path.join(directory, ".env.blog.local"),
-    "# Only local platform resources. Fill the dedicated online-center Client Secret here.\n" +
-      Object.entries(entries)
-        .map(([key, value]) => key + "=" + JSON.stringify(value))
-        .join("\n") +
-      "\n",
-    { flag: "wx", mode: 0o600 }
-  );
+  const [profiles, envTemplate] = await Promise.all([
+    fs.readFile("config/user-center.online.profiles.example.json"),
+    fs.readFile("config/user-center.online.env.example", "utf8"),
+  ]);
   const registration = registrationForOnline();
-  await fs.writeFile(
-    path.join(directory, "registration.json"),
-    JSON.stringify(registration, null, 2) + "\n",
-    { flag: "wx", mode: 0o600 }
+  await privateDirectory(directory);
+  async function writeMissing(name: string, content: string | Buffer) {
+    const file = path.join(directory, name);
+    try {
+      await fs.writeFile(file, content, { flag: "wx", mode: 0o600 });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      await privateConfigFile(file);
+    }
+  }
+  const envFile = path.join(directory, ".env.blog.local");
+  const configured = await privateConfigFile(envFile).catch((error) => {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return null;
+  });
+  const legacyFile = path.join(directory, legacyOnlineBindings.configFile);
+  const hasLegacyProfile = await fs.lstat(legacyFile).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return false;
+    }
   );
+  if (hasLegacyProfile) throw Error("ONLINE_CONFIGURATION_ALREADY_EXISTS");
+  await writeMissing(target.configFile, profiles);
+  await writeMissing(
+    ".env.blog.local",
+    envTemplate.replace(
+      new RegExp("^" + target.sessionSecretEnv + "=$", "m"),
+      () => target.sessionSecretEnv + "=" + randomBytes(48).toString("base64url")
+    )
+  );
+  await writeMissing("registration.json", JSON.stringify(registration, null, 2) + "\n");
   await privateConfigFile(path.join(directory, ".env.blog.local"));
   return {
     directory,
     runtime: "development",
     target: "production",
     registration,
-    sessionSecretGenerated: true,
+    initializedNewConfiguration: configured === null,
     clientCredentialsCopied: false,
     databaseCreated: false,
   };
 }
 export async function checkOnlineConfiguration() {
-  const { values, profiles } = await readOnlineInputs();
+  const { values, profiles, bindings } = await readOnlineInputs();
   const missing: string[] = [];
   const profile = profiles.runtimes?.development;
   if (!profile?.clients?.production?.clientId?.trim())
     missing.push("线上中心的本地开发专用 Client ID");
   if (!values[target.clientSecretEnv]?.trim()) missing.push(target.clientSecretEnv);
-  if (!values[target.databaseUrlEnv]?.trim()) missing.push(target.databaseUrlEnv);
-  if ((values[target.sessionSecretEnv]?.length ?? 0) < 32) missing.push(target.sessionSecretEnv);
+  if (!values[bindings.databaseUrlEnv]?.trim()) missing.push(bindings.databaseUrlEnv);
+  if ((values[bindings.sessionSecretEnv]?.length ?? 0) < 32)
+    missing.push(bindings.sessionSecretEnv);
+  const caEnv = "PLATFORM_DEVELOPMENT_POSTGRES_SSL_CA";
+  if (!values[caEnv]?.trim()) missing.push(caEnv);
   let valid = false;
   try {
-    onlineServerConfiguration(profiles, values);
-    valid = true;
+    const configuration = onlineServerConfiguration(profiles, values);
+    valid = configuration.manifest.sessionSecretEnv === bindings.sessionSecretEnv;
   } catch {
     /* Fail closed, including a missing Client. */
   }
@@ -132,7 +114,7 @@ export async function checkOnlineConfiguration() {
     const oldValues = dotenv.parse(await privateConfigFile(oldEnv));
     const oldProfiles = JSON.parse((await privateConfigFile(oldConfig)).toString("utf8"));
     sessionSecretIndependent =
-      values[target.sessionSecretEnv] !==
+      values[bindings.sessionSecretEnv] !==
       oldValues[oldProfiles.runtimes.development.sessionSecretEnv];
   }
   if (sessionSecretIndependent === false) missing.push("独立于旧本地模式的 session secret");

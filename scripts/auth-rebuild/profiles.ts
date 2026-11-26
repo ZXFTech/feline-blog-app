@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import dotenv from "dotenv";
 import { selectConfiguration } from "../../src/lib/auth/sdk/configuration";
 import { insideState, privateConfigFile, privateDirectory } from "./files";
+import { resolveProfilesPath } from "./online-target";
 
 export async function exportProfile(args: string[]) {
   const [command, ...rest] = args;
@@ -15,7 +16,7 @@ export async function exportProfile(args: string[]) {
   const values = { ...process.env, ...fileValues };
   values.NODE_ENV ??= "development";
   if (!values.USER_CENTER_CONFIG_FILE) throw Error("ENVIRONMENT_MISMATCH");
-  const profilesFile = path.resolve(values.USER_CENTER_CONFIG_FILE);
+  const profilesFile = resolveProfilesPath(envFile, values.USER_CENTER_CONFIG_FILE);
   if ((await stat(profilesFile)).size > 65536) throw Error("ENVIRONMENT_MISMATCH");
   const selected = selectConfiguration(
     JSON.parse((await privateConfigFile(profilesFile)).toString("utf8")),

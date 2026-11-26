@@ -9,6 +9,7 @@ import {
   type DataRow,
 } from "./contracts";
 import { selectConfiguration, serverConfiguration } from "../../src/lib/auth/sdk/configuration";
+import { isBootstrapUser } from "../../src/lib/auth/sdk/bootstrap-policy";
 import type { MaintenancePlan, PlanBinding } from "./maintenance-plan";
 
 export interface SqlClient {
@@ -228,21 +229,7 @@ export async function identityFacts(
   user: DataRow,
   expectedRole: "USER" | "ROOT"
 ) {
-  if (
-    user.role !== expectedRole ||
-    user.authMode !== "sdk" ||
-    !user.no_password ||
-    user.emailVerified !== true ||
-    typeof user.email !== "string" ||
-    user.email.trim().toLowerCase() !== "zxf_tech@outlook.com" ||
-    typeof user.profileEmailSnapshot !== "string" ||
-    user.profileEmailSnapshot.trim().toLowerCase() !== user.email.trim().toLowerCase() ||
-    !user.profileCompletedAt ||
-    !user.profileEmailConfirmedAt ||
-    !user.businessCreatedAt ||
-    !user.businessUpdatedAt
-  )
-    throw new RebuildError("MAINTENANCE_USER_NOT_ELIGIBLE");
+  if (!isBootstrapUser(user, expectedRole)) throw new RebuildError("MAINTENANCE_USER_NOT_ELIGIBLE");
   const accounts = (
     await context.client.query(
       `SELECT "accountId" FROM ${object(context, "auth_accounts")} WHERE "userId"=$1 AND "providerId"=$2`,

@@ -5,7 +5,12 @@ import { SdkControls } from "@/components/Auth/SdkAuth";
 import { ProfileSetupForm } from "@/components/Auth/ProfileSetupForm";
 import { getSdkIntegration } from "@/lib/auth/sdk/server";
 import { getSdkConfiguration } from "@/lib/auth/sdk/config";
-import { assertProfileAllowed, readInstallation, SdkHostError } from "@/lib/auth/sdk/business";
+import {
+  assertProfileAllowed,
+  isBusinessReady,
+  readInstallation,
+  SdkHostError,
+} from "@/lib/auth/sdk/business";
 import { emailSnapshotDigest } from "@/lib/auth/sdk/profile-input";
 import type { PublicConfig } from "@user-center/next-better-auth/public";
 export const dynamic = "force-dynamic";
@@ -52,7 +57,7 @@ export default async function Profile() {
         <dt>博客角色</dt>
         <dd>{user.role}</dd>
       </dl>
-      {state.phase !== "ready" ? <p role="status">业务正在维护，账号和资料仍可检查。</p> : null}
+      {!isBusinessReady(state) ? <p role="status">业务正在维护，账号和资料仍可检查。</p> : null}
       {user.email !== principal.identity.profile.email ? (
         <p>认证邮箱已变化，确认后才会更新博客联系邮箱。</p>
       ) : null}

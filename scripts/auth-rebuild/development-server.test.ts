@@ -23,7 +23,7 @@ beforeEach(() => {
   const profiles = structuredClone(example);
   profiles.runtimes.development.clients.production.clientId = "fixture-online-client";
   const values = {
-    USER_CENTER_CONFIG_FILE: path.resolve(".feline-blog/fixture/profiles.json"),
+    USER_CENTER_CONFIG_FILE: "integration.environments.json",
     USER_CENTER_RUNTIME_ENVIRONMENT: "development",
     USER_CENTER_TARGET_ENVIRONMENT: "production",
     [target.sessionSecretEnv]: "s".repeat(64),
@@ -34,7 +34,7 @@ beforeEach(() => {
   };
   mocks.read.mockImplementation(async (file: string) =>
     Buffer.from(
-      file.endsWith("profiles.json")
+      file.endsWith("integration.environments.json")
         ? JSON.stringify(profiles)
         : Object.entries(values)
             .map(([k, v]) => k + "=" + JSON.stringify(v))
@@ -55,6 +55,9 @@ it("passes the exact hostname, HTTPS CA and independent port to Next", async () 
   expect(args[args.indexOf("--port") + 1]).toBe("3445");
   expect(args[args.indexOf("--experimental-https-ca") + 1]).toBe(options.env.NODE_EXTRA_CA_CERTS);
   expect(options.env.FELINE_SDK_DEV_TARGET).toBe("production");
+  expect(options.env.USER_CENTER_CONFIG_FILE).toBe(
+    path.resolve(".feline-blog/fixture/integration.environments.json")
+  );
   expect(options.env.DATABASE_URL).toBe("");
   expect(options.env.POSTGRES_MIGRATION_URL).toBe("");
   expect(mocks.storage).toHaveBeenCalledOnce();

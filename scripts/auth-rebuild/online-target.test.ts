@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from "vitest";
 import { describeIntegration } from "@user-center/next-better-auth/config";
-import { onlineTarget as target, onlineServerConfiguration } from "./online-target";
+import {
+  legacyOnlineBindings,
+  onlineTarget as target,
+  onlineServerConfiguration,
+} from "./online-target";
 const fixture = () => ({
   schemaVersion: 1,
   centers: { production: target.issuer },
@@ -53,6 +57,28 @@ it("keeps platform origin, storage and secrets in development while selecting th
   expect(config.database?.port).toBe(54332);
   expect(config.database?.database).toBe(target.database);
   expect(config.manifest.sessionSecretEnv).toBe(target.sessionSecretEnv);
+});
+it("keeps existing online development sessions on their configured secret and database", () => {
+  const input = fixture();
+  const development = input.runtimes.development;
+  const profiles = {
+    ...input,
+    runtimes: {
+      development: {
+        ...development,
+        sessionSecretEnv: legacyOnlineBindings.sessionSecretEnv,
+        database: { ...development.database, urlEnv: legacyOnlineBindings.databaseUrlEnv },
+      },
+    },
+  };
+  const env = {
+    ...values(),
+    [legacyOnlineBindings.sessionSecretEnv]: "legacy-session-secret".repeat(3),
+    [legacyOnlineBindings.databaseUrlEnv]: values()[target.databaseUrlEnv],
+  };
+  expect(onlineServerConfiguration(profiles, env).sessionSecret).toBe(
+    env[legacyOnlineBindings.sessionSecretEnv]
+  );
 });
 it.each(["hostname", "port", "database", "username", "urlEnv"])(
   "rejects another platform storage binding: %s",

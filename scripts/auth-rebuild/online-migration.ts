@@ -13,6 +13,7 @@ import {
   verifyOnlineDatabase,
 } from "./online-postgres";
 import { privateConfigFile, privateDirectory } from "./files";
+import { readOnlineInputs } from "./online-configuration";
 
 const digest = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 export function assertSnapshotEntries(expected: string[], actual: string[]) {
@@ -162,17 +163,24 @@ export async function migrateOnlineDatabase() {
           "SELECT count(*)::int AS count FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname !~ '^pg_' AND n.nspname<>'information_schema'"
         )
       ).rows[0].count;
-      if (count !== 0) throw Error("ONLINE_LOCAL_TARGET_NOT_EMPTY");
-      report.statusBefore = cli(["migrate", "status"], "status-before");
-      const deployed = cli(["migrate", "deploy"], "deploy");
-      report.deploy = deployed;
-      if (deployed.exit !== 0 || deployed.codes.length)
-        throw Error("ONLINE_LOCAL_MIGRATION_FAILED");
-      report.schemaApplied = true;
-      const acl = fs.readFileSync("docs/database/plans/0019-sdk-local-online-runtime.sql", "utf8");
-      report.aclSha256 = digest(acl);
-      await client.query(acl);
-      report.runtimeAclInstalled = true;
+      if (count === 0) {
+        report.statusBefore = cli(["migrate", "status"], "status-before");
+        const deployed = cli(["migrate", "deploy"], "deploy");
+        report.deploy = deployed;
+        if (deployed.exit !== 0 || deployed.codes.length)
+          throw Error("ONLINE_LOCAL_MIGRATION_FAILED");
+        report.schemaApplied = true;
+        const acl = fs.readFileSync(
+          "docs/database/plans/0019-sdk-local-online-runtime.sql",
+          "utf8"
+        );
+        report.aclSha256 = digest(acl);
+        await client.query(acl);
+        report.runtimeAclInstalled = true;
+      } else {
+        // A prior run may have finished applying the schema and stopped during verification.
+        report.verifyingExistingMigration = true;
+      }
     }
     const status = cli(["migrate", "status"], "status-after");
     report.statusAfter = status;
@@ -242,18 +250,16 @@ export async function migrateOnlineDatabase() {
   }
 }
 async function verifyRuntime() {
-  const values = dotenv.parse(
-    await privateConfigFile(path.join(onlineDirectory(), ".env.blog.local"))
-  );
-  assertPostgresBinding(values[target.databaseUrlEnv], {
+  const { values, bindings } = await readOnlineInputs();
+  assertPostgresBinding(values[bindings.databaseUrlEnv], {
     hostname: "127.0.0.1",
     port: target.databasePort,
     database: target.database,
     username: target.runtimeRole,
-    urlEnv: target.databaseUrlEnv,
+    urlEnv: bindings.databaseUrlEnv,
   });
   const client = new pg.Client({
-    connectionString: values[target.databaseUrlEnv],
+    connectionString: values[bindings.databaseUrlEnv],
     ssl: { ca: values.PLATFORM_DEVELOPMENT_POSTGRES_SSL_CA, rejectUnauthorized: true },
     connectionTimeoutMillis: 5000,
     query_timeout: 5000,

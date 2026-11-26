@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { AuthActionButton } from "@/components/Auth/SdkAuth";
@@ -27,4 +27,46 @@ it("requires explicit email confirmation and submits no role or browser identity
     emailSnapshotDigest: "a".repeat(64),
   });
   expect(await screen.findByRole("status")).toHaveTextContent("本地演示");
+});
+
+it("associates overlong nickname feedback with the input and counts Unicode characters", async () => {
+  render(<ProfileSetupForm email="reader@example.test" emailDigest={"a".repeat(64)} />);
+  const nickname = screen.getByRole("textbox", { name: "博客昵称" });
+  await userEvent.click(screen.getByRole("checkbox"));
+
+  fireEvent.change(nickname, { target: { value: "a".repeat(65) } });
+  expect(nickname).toHaveAttribute("aria-invalid", "true");
+  expect(nickname).toHaveAccessibleDescription("博客昵称最多 64 个字符。");
+  expect(screen.getByRole("button", { name: "完成博客资料" })).toBeDisabled();
+
+  fireEvent.change(nickname, { target: { value: "🐈".repeat(64) } });
+  expect(nickname).not.toHaveAttribute("aria-invalid");
+  expect(screen.getByRole("button", { name: "完成博客资料" })).toBeEnabled();
+});
+
+it("offers login recovery after session expiry while preserving the allowed return destination", async () => {
+  const request = vi.fn().mockResolvedValue({ ok: false, status: 401 });
+  vi.stubGlobal("fetch", request);
+  try {
+    render(
+      <ProfileSetupForm
+        email="reader@example.test"
+        emailDigest={"a".repeat(64)}
+        returnTo="/profile"
+      />
+    );
+    await userEvent.type(screen.getByRole("textbox", { name: "博客昵称" }), "Reader");
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "完成博客资料" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("登录会话已失效");
+    expect(screen.getByRole("link", { name: "重新登录" })).toHaveAttribute(
+      "href",
+      "/login?returnTo=%2Fprofile"
+    );
+    expect(screen.getByRole("textbox", { name: "博客昵称" })).toHaveValue("Reader");
+    expect(screen.getByRole("button", { name: "完成博客资料" })).toBeDisabled();
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

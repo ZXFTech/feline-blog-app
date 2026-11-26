@@ -31,12 +31,17 @@ export default async function Profile() {
     unstable_rethrow(error);
     const pending = error instanceof SdkHostError && error.code === "INITIALIZATION_PENDING";
     return (
-      <AuthFrame title={pending ? "业务初始化中" : "账号暂时不可用"}>
+      <AuthFrame title={pending ? "业务初始化中" : "账号暂时不可用"} currentPage="/profile">
         <p role="alert">
           {pending
             ? "初始化尚未完成，当前账号暂不能查看博客资料。"
             : "暂时无法核验账号，请稍后重试。"}
         </p>
+        {!pending ? (
+          <a href="/profile" className="underline">
+            重新检查账号
+          </a>
+        ) : null}
         {publicConfig ? <SdkControls config={publicConfig} mode="logout" /> : null}
       </AuthFrame>
     );
@@ -44,7 +49,7 @@ export default async function Profile() {
   const { config, principal, state } = data;
   const user = principal.user;
   return (
-    <AuthFrame title="账号与安全">
+    <AuthFrame title="账号与安全" currentPage="/profile">
       <dl>
         <dt>用户 ID</dt>
         <dd>{user.id}</dd>

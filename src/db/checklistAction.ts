@@ -924,34 +924,35 @@ export async function getChecklistTrash(input: { q?: string; cursor?: string } =
   const asOf = cursor ? new Date(cursor.asOf) : serverNow;
   const searchText = escapeLike(query);
   const cutoff = new Date(asOf.getTime() - RESTORE_MS);
+  const cursorWhere: Prisma.ChecklistWhereInput = cursor
+    ? {
+        OR: [
+          { deletedAt: { lt: new Date(cursor.orderAt) } },
+          { deletedAt: new Date(cursor.orderAt), id: { gt: cursor.id } },
+        ],
+      }
+    : {};
+  const searchWhere: Prisma.ChecklistWhereInput = query
+    ? {
+        OR: [
+          { name: { contains: searchText, mode: "insensitive" } },
+          {
+            items: {
+              some: {
+                deletedAt: null,
+                detail: { contains: searchText, mode: "insensitive" },
+              },
+            },
+          },
+        ],
+      }
+    : {};
   try {
     const rows = await db.checklist.findMany({
       where: {
         userId: auth.data.id,
         deletedAt: { gt: cutoff },
-        ...(cursor
-          ? {
-              OR: [
-                { deletedAt: { lt: new Date(cursor.orderAt) } },
-                { deletedAt: new Date(cursor.orderAt), id: { gt: cursor.id } },
-              ],
-            }
-          : {}),
-        ...(query
-          ? {
-              OR: [
-                { name: { contains: searchText, mode: "insensitive" } },
-                {
-                  items: {
-                    some: {
-                      deletedAt: null,
-                      detail: { contains: searchText, mode: "insensitive" },
-                    },
-                  },
-                },
-              ],
-            }
-          : {}),
+        AND: [cursorWhere, searchWhere],
       },
       orderBy: [{ deletedAt: "desc" }, { id: "asc" }],
       take: PAGE_SIZE + 1,

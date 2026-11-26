@@ -260,6 +260,31 @@ describe("ChecklistForm", () => {
     );
   });
 
+  it("selects a theme color using native radio keyboard navigation", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChecklistForm
+        mode="create"
+        initialValues={{ ...emptyValues, themeColor: "#20c997" }}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    const colors = screen.getByRole("radiogroup", { name: "主题色" });
+    const teal = within(colors).getByRole("radio", { name: "青" });
+    const blue = within(colors).getByRole("radio", { name: "蓝" });
+    expect(teal).toBeChecked();
+    teal.focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(blue).toHaveFocus();
+    expect(blue).toBeChecked();
+    expect(teal).not.toBeChecked();
+    await user.tab();
+    expect(colors).not.toContainElement(document.activeElement as HTMLElement);
+  });
+
   it("covers: AC-8 reveals and validates the optional deadline", async () => {
     render(
       <ChecklistForm

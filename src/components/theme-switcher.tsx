@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useId } from "react";
+import { InputControl } from "@/components/ui/hydration-controls";
 import { useTheme } from "@/components/theme-provider";
 import { THEMES, type Theme } from "@/lib/design-theme";
 import { cn } from "@/lib/utils";
@@ -21,43 +22,44 @@ const SWATCHES: Record<Theme, { bg: string; ring: string }> = {
 
 export function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();
-  const ready = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false
-  );
+  const groupName = useId();
 
   return (
     <div
       role="radiogroup"
       aria-label="Theme"
-      className="inline-flex items-center gap-2 rounded-full bg-background p-2 shadow-neu-inset-sm"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-background p-1.5 shadow-neu-inset-sm sm:gap-2 sm:p-2"
     >
       {THEMES.map((themeName) => {
         const active = theme === themeName;
         return (
-          <button
-            key={themeName}
-            type="button"
-            disabled={!ready}
-            role="radio"
-            aria-checked={active}
-            title={LABELS[themeName]}
-            onClick={() => setTheme(themeName)}
-            className={cn(
-              "flex size-7 cursor-pointer items-center justify-center rounded-full transition-shadow",
-              active ? "shadow-neu-inset-sm" : "shadow-neu-raised-sm"
-            )}
-          >
-            <span
-              className="size-4 rounded-full ring-1"
-              style={{
-                backgroundColor: SWATCHES[themeName].bg,
-                boxShadow: `inset 0 0 0 1px ${SWATCHES[themeName].ring}`,
-              }}
+          <span key={themeName} className="relative size-7 shrink-0">
+            <InputControl
+              type="radio"
+              name={groupName}
+              value={themeName}
+              checked={active}
+              aria-label={LABELS[themeName]}
+              title={LABELS[themeName]}
+              onChange={() => setTheme(themeName)}
+              className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
             />
-            <span className="sr-only">{LABELS[themeName]}</span>
-          </button>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-0 grid place-items-center rounded-full transition-shadow peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
+                active ? "shadow-neu-inset-sm" : "shadow-neu-raised-sm"
+              )}
+            >
+              <span
+                className="size-4 rounded-full ring-1"
+                style={{
+                  backgroundColor: SWATCHES[themeName].bg,
+                  boxShadow: `inset 0 0 0 1px ${SWATCHES[themeName].ring}`,
+                }}
+              />
+            </span>
+          </span>
         );
       })}
     </div>

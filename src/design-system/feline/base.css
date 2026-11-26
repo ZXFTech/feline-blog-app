@@ -35,12 +35,12 @@
 
     /* Fixed status colors (shared across all themes) */
     --status-success: #00b23c;
-    --status-success-fg: #ffffff;
+    --status-success-fg: #101010;
     --status-info: #0077b2;
     --status-info-fg: #ffffff;
     --status-warning: #f5830a;
-    --status-warning-fg: #ffffff;
+    --status-warning-fg: #101010;
     --status-error: #f05000;
-    --status-error-fg: #ffffff;
+    --status-error-fg: #101010;
   }
 }

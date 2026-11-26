@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   description: "道阻且长,行则将至。",
 };
 
-const publicRoutes = ["home", "blog", "album", "contact", "todo"];
+const navigationRoutes = ["home", "blog", "album", "contact", "todo", "checklists"];
 
 export default async function RootLayout({
   children,
@@ -63,7 +63,6 @@ export default async function RootLayout({
     }
     redirect(`/auth/setup?returnTo=${encodeURIComponent(target)}`);
   }
-  const routeList = currentUser ? [...publicRoutes, "checklists"] : publicRoutes;
   const initialUser = currentUser
     ? {
         id: currentUser.id,
@@ -90,7 +89,7 @@ export default async function RootLayout({
             initialUnavailable={initialUnavailable}
           >
             <PomodoroProvider>
-              <Navbar routeList={routeList} />
+              <Navbar routeList={navigationRoutes} />
               {businessReady ? (
                 children
               ) : (

@@ -112,8 +112,12 @@ test.describe("Album 组件展示中心", () => {
 
     await page.goBack();
     await expect(page).toHaveURL(/component=input-field/);
+    await expect(page.getByRole("heading", { level: 2, name: "输入、复选框与字段" })).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(/component=button/);
+    await expect(
+      page.getByRole("heading", { level: 2, name: "按钮与链接操作", exact: true })
+    ).toBeVisible();
 
     await page.goto("/album?component=not-real");
     await expect(page.getByRole("status")).toContainText("已展示默认的 Button");

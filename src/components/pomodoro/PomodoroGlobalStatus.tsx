@@ -4,9 +4,16 @@ import { AlertTriangle, CirclePause, Timer } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { StyledLink } from "@/components/ui/styled-link";
 import { usePomodoroState } from "@/providers/PomodoroProvider";
+import { cn } from "@/lib/utils";
 import { formatMs, phaseLabel } from "@/utils/timeUtils";
 
-export default function PomodoroGlobalStatus({ prefetch }: { prefetch?: boolean }) {
+export default function PomodoroGlobalStatus({
+  prefetch,
+  className,
+}: {
+  prefetch?: boolean;
+  className?: string;
+}) {
   const pathname = usePathname();
   const { lifecycle, state, outbox, storageError } = usePomodoroState();
 
@@ -33,7 +40,10 @@ export default function PomodoroGlobalStatus({ prefetch }: { prefetch?: boolean 
       href="/tomato"
       prefetch={prefetch}
       aria-label={hasError ? `${statusText}，有需要处理的同步问题` : statusText}
-      className="relative text-pomodoro! no-underline hover:bg-pomodoro/10! hover:no-underline mr-4"
+      className={cn(
+        "relative mr-4 text-pomodoro! no-underline hover:bg-pomodoro/10! hover:no-underline",
+        className
+      )}
     >
       {state.run === "paused" && lifecycle === "ready" ? (
         <CirclePause aria-hidden="true" className={phaseIconClassName} size="18" />
@@ -41,7 +51,7 @@ export default function PomodoroGlobalStatus({ prefetch }: { prefetch?: boolean 
         <Timer aria-hidden="true" className={phaseIconClassName} size="18" />
       )}
       {isActive ? (
-        <span className="hidden items-center gap-2 whitespace-nowrap xl:flex">
+        <span className="hidden items-center gap-2 whitespace-nowrap xl:flex @max-[72rem]:hidden">
           <time
             className="font-mono text-lg"
             dateTime={`PT${Math.ceil(state.remainingMs / 1000)}S`}

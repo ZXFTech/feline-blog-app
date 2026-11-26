@@ -39,7 +39,7 @@ describe("ThemeProvider", () => {
       </ThemeProvider>
     );
 
-    expect(await screen.findByRole("radio", { name: "Warm", checked: true })).toBeVisible();
+    expect(await screen.findByRole("radio", { name: "Warm", checked: true })).toBeChecked();
     expect(document.documentElement).toHaveAttribute("data-theme", "light");
     expect(document.documentElement).toHaveAttribute("data-theme-preset", "warm");
   });
@@ -53,9 +53,9 @@ describe("ThemeProvider", () => {
 
     expect(screen.getByRole("radiogroup", { name: "Theme" })).toHaveClass("shadow-neu-inset-sm");
     expect(screen.getAllByRole("radio")).toHaveLength(4);
-    expect(screen.getByRole("radio", { name: "Light", checked: true })).toHaveClass(
-      "shadow-neu-inset-sm"
-    );
+    const lightRadio = screen.getByRole("radio", { name: "Light", checked: true });
+    expect(lightRadio).toHaveAttribute("type", "radio");
+    expect(lightRadio.nextElementSibling).toHaveClass("shadow-neu-inset-sm");
     expect(screen.getByRole("radio", { name: "Dark" })).toHaveClass("cursor-pointer");
   });
 
@@ -133,7 +133,7 @@ describe("ThemeProvider", () => {
       </ThemeProvider>
     );
 
-    expect(await screen.findByRole("radio", { name: "Light", checked: true })).toBeVisible();
+    expect(await screen.findByRole("radio", { name: "Light", checked: true })).toBeChecked();
     expect(document.documentElement).toHaveAttribute("data-theme", "light");
     expect(document.documentElement).toHaveAttribute("data-theme-preset", "default");
   });

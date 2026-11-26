@@ -1,8 +1,16 @@
 "use client";
 
-import { FC, ReactNode } from "react";
+import { MenuIcon } from "lucide-react";
 import { NeuPanel } from "@/components/ui/neu-panel";
 import { neuSurface } from "@/components/ui/neu-surface";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useCtxAuth } from "@/providers/AuthProviders";
 import Link from "next/link";
 import { IconNeonCat } from "../Icon/presetIcon";
 import { UserMenu } from "../Profile/UserMenu";
@@ -10,57 +18,81 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 import PomodoroGlobalStatus from "../pomodoro/PomodoroGlobalStatus";
 import { usePathname } from "next/navigation";
 
-interface NavbarProps {
-  leftSlot?: ReactNode;
-  rightSlot?: ReactNode;
-  onNavigation?: () => void;
-  routeList: string[];
-}
-
-const Navbar: FC<NavbarProps> = ({ routeList }) => {
+export default function Navbar({ routeList }: { routeList: string[] }) {
   const pathname = usePathname();
+  const { user, authUnavailable } = useCtxAuth();
   const prefetch = pathname === "/album" ? false : undefined;
+  const routes = routeList
+    .filter((route) => {
+      if (route === "todo") return !authUnavailable && user?.role === "ROOT";
+      if (route === "checklists") return !authUnavailable && Boolean(user);
+      return true;
+    })
+    .map((route) => ({
+      href: route === "home" ? "/" : `/${route}`,
+      label: route === "checklists" ? "清单" : route.toUpperCase(),
+    }));
 
   return (
     <NeuPanel
       density="compact"
       layout="row"
-      className="navbar no-scrollbar m-0! fixed top-0 left-0 right-0 z-999 items-center overflow-x-auto neu-light"
+      className="navbar @container m-0! fixed inset-x-0 top-0 z-999 items-center neu-light"
     >
-      <div className="flex min-w-max w-full items-center justify-between text-center">
-        <div className="flex shrink-0 justify-start items-center px-2">
+      <nav aria-label="主导航" className="flex w-full min-w-0 items-center justify-between gap-1">
+        <div className="flex shrink-0 items-center gap-1 @min-[72rem]:px-2">
           <IconNeonCat prefetch={prefetch} />
-        </div>
-        <ul className="flex shrink-0 flex-row items-center justify-center p-0! gap-2 xs:mx-0!">
-          {routeList.map((route) => {
-            return (
-              <li key={route}>
-                <Link
-                  className={neuSurface({
-                    elevation: "flat",
-                    className: "block p-0 mx-0 my-2",
-                  })}
-                  href={`/${route === "home" ? "" : route}`}
-                  prefetch={prefetch}
-                >
-                  <span className="block px-4 py-1 mx-2 my-1 font-medium rounded-md navbar-link text-foreground!">
-                    {route === "checklists" ? "清单" : route.toUpperCase()}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="flex shrink-0 justify-between items-center gap-2 px-2 ">
-          <PomodoroGlobalStatus prefetch={prefetch} />
-          <ThemeSwitcher />
-          <div className="w-20">
-            <UserMenu prefetch={prefetch} />
+          <div className="@min-[72rem]:hidden">
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon" aria-label="网站导航">
+                  <MenuIcon aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="z-[1000] w-40" aria-label="网站导航">
+                {routes.map(({ href, label }) => (
+                  <DropdownMenuItem asChild key={href}>
+                    <Link
+                      href={href}
+                      prefetch={prefetch}
+                      aria-current={pathname === href ? "page" : undefined}
+                    >
+                      {label}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
-      </div>
+        <ul className="hidden items-center justify-center gap-2 p-0! @min-[72rem]:flex">
+          {routes.map(({ href, label }) => (
+            <li key={href}>
+              <Link
+                className={neuSurface({
+                  elevation: "flat",
+                  className: "block p-0 mx-0 my-2",
+                })}
+                href={href}
+                prefetch={prefetch}
+                aria-current={pathname === href ? "page" : undefined}
+              >
+                <span className="navbar-link mx-2 my-1 block rounded-md px-3 py-1 font-medium text-foreground!">
+                  {label}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="flex min-w-0 shrink-0 items-center gap-1 @min-[72rem]:gap-2 @min-[72rem]:px-2">
+          <PomodoroGlobalStatus
+            prefetch={prefetch}
+            className="@max-[72rem]:mr-0 @max-[72rem]:px-1"
+          />
+          <ThemeSwitcher />
+          <UserMenu prefetch={prefetch} compact />
+        </div>
+      </nav>
     </NeuPanel>
   );
-};
-
-export default Navbar;
+}

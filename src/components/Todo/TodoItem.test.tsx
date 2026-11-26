@@ -13,10 +13,13 @@ describe("TodoItem", () => {
   it("keeps the legacy list row proportions with the current theme tokens", () => {
     render(<TodoItem todo={todo} />);
 
-    const contentButton = screen.getByRole("button", { name: "整理 Todo 列表布局" });
+    const contentButton = screen.getByRole("button", {
+      name: "标记完成：整理 Todo 列表",
+      pressed: false,
+    });
     const statusIcon = screen.getByText("check_box_outline_blank");
-    const editButton = screen.getByRole("button", { name: "edit" });
-    const deleteButton = screen.getByRole("button", { name: "delete" });
+    const editButton = screen.getByRole("button", { name: "编辑待办：整理 Todo 列表" });
+    const deleteButton = screen.getByRole("button", { name: "删除待办：整理 Todo 列表" });
 
     expect(contentButton).toHaveClass(
       "block!",
@@ -46,9 +49,9 @@ describe("TodoItem", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "整理 Todo 列表布局" }));
-    fireEvent.click(screen.getByRole("button", { name: "edit" }));
-    fireEvent.click(screen.getByRole("button", { name: "delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "标记完成：整理 Todo 列表" }));
+    fireEvent.click(screen.getByRole("button", { name: "编辑待办：整理 Todo 列表" }));
+    fireEvent.click(screen.getByRole("button", { name: "删除待办：整理 Todo 列表" }));
 
     expect(onTodoClick).toHaveBeenCalledWith(todo);
     expect(onTodoUpdate).toHaveBeenCalledWith(todo);

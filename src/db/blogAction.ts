@@ -28,13 +28,19 @@ export async function getBlogById(id: unknown) {
         blog,
         isLiked: false,
         isFavorite: false,
+        canEdit: false,
         identityUnavailable: auth.status === "temporary_failure",
       });
     const isLiked = await db.blogLike.findUnique({ where: { blogId_userId: { userId, blogId } } });
     const isFavorite = await db.blogFavorite.findUnique({
       where: { blogId_userId: { userId, blogId } },
     });
-    return actionResult.success({ blog, isLiked: !!isLiked, isFavorite: !!isFavorite });
+    return actionResult.success({
+      blog,
+      isLiked: !!isLiked,
+      isFavorite: !!isFavorite,
+      canEdit: auth.status === "success" && auth.data.role === "ROOT" && blog.author.id === userId,
+    });
   } catch (error) {
     logger.error(
       safeErrorContext("getBlogById", error, { resourceId: blogId, ...(userId ? { userId } : {}) })

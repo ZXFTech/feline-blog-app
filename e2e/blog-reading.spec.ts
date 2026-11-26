@@ -428,6 +428,7 @@ test("真实文章的正文进度、六级目录、四主题和键盘章节链�
   );
   const response = await page.goto(`/blog/${ids[0]}?reading=test`);
   expect(await response!.text()).toContain('id="重复章节-1"');
+  await expect(page).toHaveTitle(await page.locator("[data-blog-title]").innerText());
   await expect(progress(page)).toBeVisible();
   const toc = await openToc(page);
   expect(await toc.getByRole("link").count()).toBe(9);
@@ -654,7 +655,13 @@ test("通过 Next 链接离开文章再后退，不重复执行旧片段定位",
   await expectSettledHeading(page, "#blog-content h4", "本文目录：层级 4");
   await scrollReading(page, "end");
   await expect(progress(page)).toHaveAttribute("aria-valuenow", "100");
-  await page.getByRole("link", { name: "BLOG", exact: true }).click();
+  const mobileNavigation = page.getByRole("button", { name: "网站导航", exact: true });
+  if (await mobileNavigation.isVisible()) {
+    await mobileNavigation.click();
+    await page.getByRole("menuitem", { name: "BLOG", exact: true }).click();
+  } else {
+    await page.getByRole("link", { name: "BLOG", exact: true }).click();
+  }
   await expect(page).toHaveURL(/\/blog$/);
   await page.evaluate(() => {
     document.documentElement.dataset.readingScrollCalls = "0";

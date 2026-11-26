@@ -16,16 +16,13 @@ export interface BlogListProps {
 
 const BlogList: FC<BlogListProps> = ({ dataSource }) => {
   return (
-    <div className="scale-100% m-3">
+    <div className="m-3 min-w-0 p-0">
       {dataSource.map((item) => {
         return (
           <Link
             key={item.id}
             href={`/blog/${item.id}`}
-            style={{
-              textDecoration: "none",
-              color: "var(--neu-font-color)",
-            }}
+            className="block min-w-0 rounded-lg text-foreground no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ListItem {...item} />
           </Link>

@@ -30,6 +30,7 @@ interface Props {
   onCompositionChange?: (composing: boolean) => void;
   onExit?: MouseEventHandler<HTMLAnchorElement>;
   optionTags?: TagData[];
+  tagOptionsNotice?: ReactNode;
   status?: ReactNode;
   children?: ReactNode;
   composing?: boolean;
@@ -46,6 +47,7 @@ export default function MarkdownEditor({
   onCompositionChange,
   onExit,
   optionTags = [],
+  tagOptionsNotice,
   loading = false,
   status,
   children,
@@ -166,6 +168,7 @@ export default function MarkdownEditor({
                   value={(blog.tags ?? []).map((tag) => ({ ...tag }))}
                   options={optionTags}
                 />
+                {tagOptionsNotice}
               </fieldset>
               <div className="shrink-0 min-w-0 [overflow-wrap:anywhere] p-0">
                 {status ?? <p role="status">修改后自动保存草稿，提交后公开。</p>}

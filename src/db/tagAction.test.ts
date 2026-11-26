@@ -78,4 +78,15 @@ describe("tag actions", () => {
       })
     );
   });
+
+  it("filters tag names within the authorized user's records", async () => {
+    await getSortedTags("blogs", "asc", "  Cat  ");
+
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "root-1", content: { contains: "Cat", mode: "insensitive" } },
+        orderBy: { blogs: { _count: "asc" } },
+      })
+    );
+  });
 });

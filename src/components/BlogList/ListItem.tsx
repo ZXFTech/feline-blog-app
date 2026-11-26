@@ -10,33 +10,38 @@ const ListItem: FC<CombinedBlog> = (blog) => {
     <NeuPanel
       elevation="flat"
       density="compact"
-      className="blog-list-item mb-2 border-1 border-border text-left transition-all! group duration-618! hover:transition-none!"
+      className="blog-list-item group mb-2 min-w-0 border-1 border-border text-left transition-all! duration-618! hover:transition-none!"
     >
-      <div className="px-1 py-0 text-2xl font-bold">{title}</div>
-      <div className="flex flex-wrap items-center justify-between my-1">
+      <div className="min-w-0 px-1 py-0 text-2xl font-bold [overflow-wrap:anywhere]">{title}</div>
+      <div className="my-1 flex min-w-0 flex-wrap items-center justify-between p-0">
         {author?.username ? (
-          <Tag className="ml-0 transition-all duration-400 group-hover:!shadow-none">
+          <Tag className="ml-0 min-w-0 transition-all duration-400 group-hover:!shadow-none [overflow-wrap:anywhere] [&_span]:whitespace-normal">
             {author.username}
           </Tag>
         ) : (
           <div></div>
         )}
-        <ul className="flex gap-1 p-0 m-0">
+        <ul className="m-0 flex min-w-0 list-none flex-wrap items-center gap-1 p-0">
           {tags.map((item) => {
             return (
-              <Tag
-                className="transition-all duration-400 group-hover:!shadow-none"
-                key={item.tagId}
-                color={item.tag.color}
-              >
-                {item.tag.content}
-              </Tag>
+              <li key={item.tagId} className="min-w-0 p-0">
+                <Tag
+                  className="min-w-0 transition-all duration-400 group-hover:!shadow-none [overflow-wrap:anywhere] [&_span]:whitespace-normal"
+                  color={item.tag.color}
+                >
+                  {item.tag.content}
+                </Tag>
+              </li>
             );
           })}
           {createdAt && (
-            <Tag className="transition-all duration-400 group-hover:!shadow-none">
-              {new Date(createdAt).toDateString()}
-            </Tag>
+            <li className="p-0">
+              <Tag className="transition-all duration-400 group-hover:!shadow-none">
+                <time dateTime={new Date(createdAt).toISOString()}>
+                  {new Date(createdAt).toDateString()}
+                </time>
+              </Tag>
+            </li>
           )}
         </ul>
       </div>

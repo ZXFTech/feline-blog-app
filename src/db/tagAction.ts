@@ -50,16 +50,20 @@ export async function getOptionTagsById(target: "blog" | "todo", rawId?: unknown
   }
 }
 
-export async function getSortedTags(countBy: unknown, sort?: unknown) {
+export async function getSortedTags(countBy: unknown, sort?: unknown, search?: string) {
   const auth = await hasRootRole();
   if (auth.status !== "success") return auth;
   if (countBy !== "blogs" && countBy !== "todos")
     return actionResult.failure("invalid_input", "countBy 参数必须为 blogs 或 todos");
   if (sort !== undefined && sort !== "asc" && sort !== "desc")
     return actionResult.failure("invalid_input", "orderBy 参数必须为 asc 或 desc");
+  const content = typeof search === "string" ? search.trim() : "";
   try {
     const result = await db.tag.findMany({
-      where: { userId: auth.data.id },
+      where: {
+        userId: auth.data.id,
+        ...(content ? { content: { contains: content, mode: "insensitive" } } : {}),
+      },
       orderBy: { [countBy]: { _count: sort ?? "desc" } },
       include: { _count: { select: { [countBy]: true } } },
     });

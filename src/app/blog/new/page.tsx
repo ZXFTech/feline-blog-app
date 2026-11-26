@@ -43,10 +43,7 @@ const New = async ({ searchParams }: { searchParams: Promise<{ draft?: string | 
 
   return (
     <Content>
-      <BlogEditor
-        seed={result.data}
-        optionTags={options.status === "success" ? options.data : []}
-      />
+      <BlogEditor seed={result.data} initialTagOptions={options} />
     </Content>
   );
 };

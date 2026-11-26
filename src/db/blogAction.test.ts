@@ -128,6 +128,20 @@ describe("public Blog data boundary", () => {
     });
   });
 
+  it.each([
+    { role: "ROOT", id: "author", canEdit: true },
+    { role: "ROOT", id: "different-root", canEdit: false },
+    { role: "USER", id: "author", canEdit: false },
+  ])(
+    "only exposes the edit capability to the authorized author ($role, $id)",
+    async ({ role, id, canEdit }) => {
+      mocks.resolveCurrentUser.mockResolvedValue({ status: "success", data: { id, role } });
+      mocks.findFirst.mockResolvedValue({ id: 7, author: { id: "author" }, tags: [] });
+
+      await expect(getBlogById(7)).resolves.toMatchObject({ status: "success", data: { canEdit } });
+    }
+  );
+
   it("AC-12 uses stable tuple ordering and excludes deleted adjacent articles", async () => {
     const createdAt = new Date("2026-01-01T00:00:00.000Z");
     mocks.findFirst

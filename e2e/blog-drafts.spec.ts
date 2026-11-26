@@ -172,7 +172,7 @@ test("会话失效保留本页内容，重新登录后显式重试才保存", as
   const marker = `session-e2e-${info.project.name}-${Date.now()}`;
   try {
     await page.goto("/blog");
-    await page.getByRole("button", { name: "我的草稿", exact: true }).click();
+    await page.getByRole("link", { name: "我的草稿", exact: true }).click();
     await expect(page).toHaveURL("/blog/drafts");
     await page.getByRole("link", { name: "新建文章", exact: true }).click();
     const input = page.getByLabel("Markdown 正文", { exact: true });

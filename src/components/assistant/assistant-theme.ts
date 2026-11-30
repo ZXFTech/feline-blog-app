@@ -1,0 +1,32 @@
+import type { CSSProperties } from "react";
+
+// assistant-ui's neutral Element palette is scoped to the Assistant surface.
+export const assistantThemeStyle = {
+  colorScheme: "light",
+  "--background": "#ffffff",
+  "--foreground": "#09090b",
+  "--card": "#ffffff",
+  "--card-foreground": "#09090b",
+  "--popover": "#ffffff",
+  "--popover-foreground": "#09090b",
+  "--primary": "#18181b",
+  "--primary-foreground": "#fafafa",
+  "--secondary": "#f4f4f5",
+  "--secondary-foreground": "#18181b",
+  "--muted": "#f4f4f5",
+  "--muted-foreground": "#71717a",
+  "--accent": "#f4f4f5",
+  "--accent-foreground": "#18181b",
+  "--border": "#e4e4e7",
+  "--input": "#e4e4e7",
+  "--destructive": "#dc2626",
+  "--ring": "#a1a1aa",
+  "--composer-bg": "#f4f4f5",
+  "--composer-radius": "1rem",
+  "--composer-padding": "0.5rem",
+  background: "var(--background)",
+  color: "var(--foreground)",
+  fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+  fontSize: "14px",
+  lineHeight: 1.5,
+} as CSSProperties;

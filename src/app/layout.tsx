@@ -10,6 +10,7 @@ import { getCurrentUser } from "@/lib/auth/userAuth";
 import { PomodoroProvider } from "@/providers/PomodoroProvider";
 import { ThemeProvider, ThemeScript } from "@/components/theme-provider";
 import { headers } from "next/headers";
+import { AssistantMount } from "@/components/assistant/assistant-panel";
 
 export const metadata: Metadata = {
   title: "neon cat",
@@ -35,6 +36,13 @@ export default async function RootLayout({
         avatar: currentUser.avatar,
       }
     : null;
+  const assistantAllowed = Boolean(
+    currentUser &&
+    process.env.ASSISTANT_ENABLED === "true" &&
+    process.env.MINIMAX_API_KEY &&
+    process.env.ASSISTANT_COMPATIBILITY_VERIFIED === (process.env.MINIMAX_MODEL || "MiniMax-M2.7") &&
+    (process.env.ASSISTANT_ALLOWED_USER_IDS ?? "").split(",").map((id) => id.trim()).includes(currentUser.id)
+  );
 
   return (
     <html lang="zh-cn" suppressHydrationWarning>
@@ -48,6 +56,7 @@ export default async function RootLayout({
             <PomodoroProvider>
               <Navbar routeList={routeList} />
               {children}
+              {assistantAllowed && currentUser ? <AssistantMount allowedUserId={currentUser.id} /> : null}
               <Footer />
               <Toaster richColors visibleToasts={5} />
             </PomodoroProvider>

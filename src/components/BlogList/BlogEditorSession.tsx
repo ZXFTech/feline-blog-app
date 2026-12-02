@@ -1,7 +1,14 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Explicit editor exit and confirmed publication links use document navigation for recovery. */
 "use client";
 
-import { startTransition, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  startTransition,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -22,9 +29,16 @@ interface Props {
   seed: BlogEditorSeed;
   adapter: DraftAdapter;
   optionTags?: TagData[];
+  tagOptionsNotice?: ReactNode;
   onNavigate: (href: string) => void;
 }
-export function BlogEditorSession({ seed, adapter, optionTags = [], onNavigate }: Props) {
+export function BlogEditorSession({
+  seed,
+  adapter,
+  optionTags = [],
+  tagOptionsNotice,
+  onNavigate,
+}: Props) {
   const [controller, setController] = useState(() => new DraftController(seed, adapter));
   const current = controller.getState();
   if (
@@ -38,6 +52,7 @@ export function BlogEditorSession({ seed, adapter, optionTags = [], onNavigate }
       key={controller.sessionId}
       controller={controller}
       optionTags={optionTags}
+      tagOptionsNotice={tagOptionsNotice}
       onNavigate={onNavigate}
     />
   );
@@ -45,10 +60,12 @@ export function BlogEditorSession({ seed, adapter, optionTags = [], onNavigate }
 function EditorSessionInstance({
   controller,
   optionTags,
+  tagOptionsNotice,
   onNavigate,
 }: {
   controller: DraftController;
   optionTags: TagData[];
+  tagOptionsNotice?: ReactNode;
   onNavigate: (href: string) => void;
 }) {
   const state = useSyncExternalStore(
@@ -127,6 +144,7 @@ function EditorSessionInstance({
     <MarkdownEditor
       blog={state.snapshot}
       optionTags={optionTags}
+      tagOptionsNotice={tagOptionsNotice}
       loading={frozen}
       composing={state.composing}
       onTitleChange={(event) => controller.update({ title: event.target.value })}

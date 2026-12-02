@@ -23,10 +23,7 @@ const Edit = async ({ params }: Props) => {
   const options = await getAllTags();
   return (
     <Content>
-      <BlogEditor
-        seed={result.data}
-        optionTags={options.status === "success" ? options.data : []}
-      />
+      <BlogEditor seed={result.data} initialTagOptions={options} />
     </Content>
   );
 };

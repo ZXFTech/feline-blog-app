@@ -154,7 +154,7 @@ test("date and time popups follow the operation menu in every theme", async ({ p
     await page.goto("/checklists/new");
     const themeButton = page.getByRole("radio", { name: theme });
     await themeButton.click();
-    await expect(themeButton).toHaveAttribute("aria-checked", "true");
+    await expect(themeButton).toBeChecked();
     await page.getByRole("button", { name: "选择截止日期时间" }).click();
     const dateSurface = await surface('[data-slot="popover-content"]');
     await page.getByRole("combobox", { name: "小时" }).click();

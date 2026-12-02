@@ -8,12 +8,14 @@ import { TagTodo } from "@/types/todo";
 import { deleteTodo, updateTodo } from "@/db/todoAction";
 import { useRouter } from "next/navigation";
 import { useSoundManager } from "@/hooks/useSoundManager";
+import { NeuPanel } from "@/components/ui/neu-panel";
 
 interface Props {
   todoList: { [key: string]: TagTodo[] };
+  filtered: boolean;
 }
 
-function TodoList({ todoList }: Props) {
+function TodoList({ todoList, filtered }: Props) {
   const router = useRouter();
 
   const { unlock, play } = useSoundManager([
@@ -76,6 +78,11 @@ function TodoList({ todoList }: Props) {
     <>
       <TodoOperationBar setPanelVisible={setPanelVisible} />
       <div className="flex flex-col item-start gap-4 mb-3 w-full px-2">
+        {Object.keys(todoList).length === 0 ? (
+          <NeuPanel>
+            <p>{filtered ? "没有符合条件的待办。可以调整搜索词或状态筛选。" : "还没有待办。"}</p>
+          </NeuPanel>
+        ) : null}
         {Object.keys(todoList).map((key) => {
           return (
             <TodoDatePart

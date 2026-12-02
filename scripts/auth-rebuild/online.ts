@@ -3,6 +3,8 @@ import { pathToFileURL } from "node:url";
 import { onlineDirectory } from "./online-target";
 
 export async function runOnline(args: string[]) {
+  if (args.length === 3 && args[0] === "initialize" && args[1] === "--user-id")
+    return (await import("./online-initialize")).initializeOnlineBusiness(args[2]);
   if (args.length !== 1) throw Error("INVALID_ONLINE_COMMAND");
   const command = args[0];
   if (command === "prepare")

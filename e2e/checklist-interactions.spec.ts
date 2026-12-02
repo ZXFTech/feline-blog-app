@@ -4,17 +4,24 @@ test("AC-28/29/31/32 themed time selectors preserve their parent and keyboard fo
   page,
 }, info) => {
   test.setTimeout(120_000);
+  const activate = (control: Locator) =>
+    info.project.use.hasTouch ? control.tap() : control.click();
   const openTime = async (control: Locator) => {
-    if (info.project.use.hasTouch) { await control.focus(); await control.press("ArrowDown"); }
-    else await control.click();
+    if (info.project.use.hasTouch) {
+      await control.focus();
+      await control.press("ArrowDown");
+    } else await control.click();
   };
   const chooseTime = async (control: Locator, value: string) => {
     await openTime(control);
     if (info.project.use.hasTouch) {
       // Exercise the keyboard contract, including options outside the short viewport.
-      await expect(page.getByRole("listbox")).toBeVisible();
-      await page.keyboard.press("Home");
-      for (let i = 0; i < Number(value); i++) await page.keyboard.press("ArrowDown");
+      const listbox = page.getByRole("listbox");
+      await expect(listbox).toBeVisible();
+      if (value === "00") await page.keyboard.press("Home");
+      else if (value === "23" || value === "59") await page.keyboard.press("End");
+      else await page.keyboard.type(value);
+      await expect(listbox.getByRole("option", { name: value, exact: true })).toBeFocused();
       await page.keyboard.press("Enter");
     } else await page.getByRole("option", { name: value, exact: true }).click();
   };
@@ -30,12 +37,10 @@ test("AC-28/29/31/32 themed time selectors preserve their parent and keyboard fo
   const trigger = page.getByRole("button", { name: "选择截止日期时间" });
   if (!(await trigger.count()))
     await page.getByRole("checkbox", { name: "指定截止日期时间" }).click();
-  for (const theme of ["light", "dark", "sugar", "warm"]) {
-    await page.evaluate((value) => {
-      document.documentElement.classList.remove("dark", "sugar", "warm");
-      if (value !== "light") document.documentElement.classList.add(value);
-    }, theme);
-    await trigger.click();
+  if (info.project.use.hasTouch) await page.mouse.move(0, 0);
+  for (const theme of ["Light", "Dark", "Sugar", "Warm"]) {
+    await activate(page.getByRole("radio", { name: theme }));
+    await activate(trigger);
     const popup = page.locator('[data-slot="popover-content"]');
     const hour = page.getByRole("combobox", { name: "小时" });
     const minute = page.getByRole("combobox", { name: "分钟" });
@@ -64,8 +69,9 @@ test("AC-28/29/31/32 themed time selectors preserve their parent and keyboard fo
 
   await page.getByRole("button", { name: "重置表单", exact: true }).click();
   await page.getByRole("checkbox", { name: "指定截止日期时间" }).click();
+  if (info.project.use.hasTouch) await page.mouse.move(0, 0);
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 });
-  await trigger.click();
+  await activate(trigger);
   const minute = page.getByRole("combobox", { name: "分钟" });
   const hour = page.getByRole("combobox", { name: "小时" });
   await chooseTime(minute, "34");

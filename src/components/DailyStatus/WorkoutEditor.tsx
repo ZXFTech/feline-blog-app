@@ -17,6 +17,8 @@ export interface WorkoutItemData {
 
 interface AddSessionModalProps {
   visible: boolean;
+  date: string;
+  error?: string;
   onClose: () => void;
   onSubmit: (data: WorkoutItemData) => void;
   loading?: boolean;
@@ -25,19 +27,13 @@ interface AddSessionModalProps {
 
 export default function WorkoutEditor({
   visible,
+  date,
+  error,
   onClose,
   onSubmit,
   loading = false,
 }: AddSessionModalProps) {
-  const [formData, setFormData] = useState<WorkoutItemData>({
-    reps: 0,
-    sets: 0,
-    notes: "",
-    duration_minutes: 0,
-    calories_burned: 0,
-    workoutItemName: "",
-    weight_kg: 0,
-  });
+  const [formData, setFormData] = useState<Partial<WorkoutItemData>>({});
 
   const defaultValue = {
     workoutItemName: "全身锻练",
@@ -53,25 +49,13 @@ export default function WorkoutEditor({
 
   const handleSubmit = () => {
     onSubmit({
-      reps: formData.reps ? formData.reps : defaultValue.reps,
-      sets: formData.sets ? formData.sets : defaultValue.sets,
+      reps: formData.reps ?? defaultValue.reps,
+      sets: formData.sets ?? defaultValue.sets,
       workoutItemName: formData.workoutItemName || defaultValue.workoutItemName,
       notes: formData.notes || defaultValue.notes,
-      duration_minutes: formData.duration_minutes
-        ? formData.duration_minutes
-        : defaultValue.duration_minutes,
-      calories_burned: formData.calories_burned
-        ? formData.calories_burned
-        : defaultValue.calories_burned,
-    });
-    setFormData({
-      reps: 0,
-      sets: 0,
-      notes: "",
-      duration_minutes: 0,
-      calories_burned: 0,
-      workoutItemName: "",
-      weight_kg: 0,
+      duration_minutes: formData.duration_minutes ?? defaultValue.duration_minutes,
+      calories_burned: formData.calories_burned ?? defaultValue.calories_burned,
+      weight_kg: workoutType ? formData.weight_kg : undefined,
     });
   };
 
@@ -84,9 +68,14 @@ export default function WorkoutEditor({
       onOk={handleSubmit}
       okLoading={loading}
       okText="添加训练"
-      title="添加训练记录"
+      title={`添加训练记录 · ${date}`}
     >
       <div className="flex flex-col gap-2">
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
         <div>
           <label
             htmlFor="workout-item-name"
@@ -96,7 +85,7 @@ export default function WorkoutEditor({
           </label>
           <InputField
             disabled={loading}
-            id={defaultValue.workoutItemName}
+            id="workout-item-name"
             onChange={(e) =>
               setFormData({
                 ...formData,
@@ -117,14 +106,20 @@ export default function WorkoutEditor({
         </div>
         <div className="flex gap-3">
           <div className="grow">
-            <label className="block text-sm font-medium text-foreground mb-2">时长 (分钟)</label>
+            <label
+              htmlFor="workout-duration"
+              className="block text-sm font-medium text-foreground mb-2"
+            >
+              时长 (分钟)
+            </label>
             <InputField
+              id="workout-duration"
               type="number"
               disabled={loading}
               onChange={(e) =>
                 setFormData({
                   ...formData,
-                  duration_minutes: parseInt(e.target.value),
+                  duration_minutes: e.target.value === "" ? undefined : Number(e.target.value),
                 })
               }
               placeholder={defaultValue.duration_minutes + ""}
@@ -132,14 +127,20 @@ export default function WorkoutEditor({
             />
           </div>
           <div className="grow">
-            <label className="block text-sm font-medium text-foreground mb-2">消耗 (kcal)</label>
+            <label
+              htmlFor="workout-calories"
+              className="block text-sm font-medium text-foreground mb-2"
+            >
+              消耗 (kcal)
+            </label>
             <InputField
+              id="workout-calories"
               type="number"
               disabled={loading}
               onChange={(e) =>
                 setFormData({
                   ...formData,
-                  calories_burned: parseInt(e.target.value),
+                  calories_burned: e.target.value === "" ? undefined : Number(e.target.value),
                 })
               }
               placeholder={defaultValue.calories_burned + ""}
@@ -151,32 +152,60 @@ export default function WorkoutEditor({
         {workoutType === true ? (
           <div className="flex gap-3">
             <div className="grow">
-              <label className="block text-sm font-medium text-foreground mb-2">次数</label>
+              <label
+                htmlFor="workout-reps"
+                className="block text-sm font-medium text-foreground mb-2"
+              >
+                次数
+              </label>
               <InputField
-                type="number"
-                disabled={loading}
-                onChange={(e) => setFormData({ ...formData, reps: parseInt(e.target.value) })}
-                placeholder={defaultValue.reps + ""}
-              />
-            </div>
-            <div className="grow">
-              <label className="block text-sm font-medium text-foreground mb-2">组数</label>
-              <InputField
-                type="number"
-                disabled={loading}
-                onChange={(e) => setFormData({ ...formData, sets: parseInt(e.target.value) })}
-                placeholder={defaultValue.sets + ""}
-              />
-            </div>
-            <div className="grow">
-              <label className="block text-sm font-medium text-foreground mb-2">重量 (kg)</label>
-              <InputField
+                id="workout-reps"
                 type="number"
                 disabled={loading}
                 onChange={(e) =>
                   setFormData({
                     ...formData,
-                    weight_kg: parseInt(e.target.value),
+                    reps: e.target.value === "" ? undefined : Number(e.target.value),
+                  })
+                }
+                placeholder={defaultValue.reps + ""}
+              />
+            </div>
+            <div className="grow">
+              <label
+                htmlFor="workout-sets"
+                className="block text-sm font-medium text-foreground mb-2"
+              >
+                组数
+              </label>
+              <InputField
+                id="workout-sets"
+                type="number"
+                disabled={loading}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    sets: e.target.value === "" ? undefined : Number(e.target.value),
+                  })
+                }
+                placeholder={defaultValue.sets + ""}
+              />
+            </div>
+            <div className="grow">
+              <label
+                htmlFor="workout-weight"
+                className="block text-sm font-medium text-foreground mb-2"
+              >
+                重量 (kg)
+              </label>
+              <InputField
+                id="workout-weight"
+                type="number"
+                disabled={loading}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    weight_kg: e.target.value === "" ? undefined : Number(e.target.value),
                   })
                 }
                 placeholder={defaultValue.weight_kg + ""}
@@ -186,8 +215,11 @@ export default function WorkoutEditor({
         ) : null}
 
         <div>
-          <label className="block text-sm font-medium text-foreground mb-2">Notes</label>
+          <label htmlFor="workout-notes" className="block text-sm font-medium text-foreground mb-2">
+            备注
+          </label>
           <InputField
+            id="workout-notes"
             multiline
             disabled={loading}
             onChange={(e) => setFormData({ ...formData, notes: e.target.value })}

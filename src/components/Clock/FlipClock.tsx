@@ -27,18 +27,26 @@ export default function FlipClock() {
       </div>
     );
 
-  const [y1, y2, y3, y4] = pad(time.getFullYear()).split("");
-  const [M1, M2] = pad(time.getMonth() + 1).split("");
-  const [D1, D2] = pad(time.getDate()).split("");
-  const [h1, h2] = pad(time.getHours()).split("");
-  const [m1, m2] = pad(time.getMinutes()).split("");
-  const [s1, s2] = pad(time.getSeconds()).split("");
-
+  const year = pad(time.getFullYear());
+  const month = pad(time.getMonth() + 1);
+  const day = pad(time.getDate());
+  const hours = pad(time.getHours());
+  const minutes = pad(time.getMinutes());
+  const seconds = pad(time.getSeconds());
+  const [y1, y2, y3, y4] = year;
+  const [M1, M2] = month;
+  const [D1, D2] = day;
+  const [h1, h2] = hours;
+  const [m1, m2] = minutes;
+  const [s1, s2] = seconds;
   const weekDay = weekDayMap[time.getDay()];
 
   return (
     <div className="text-foreground">
-      <div className="flip-clock year-part">
+      <time className="sr-only" dateTime={time.toISOString()}>
+        {`${year}年${month}月${day}日 星期${weekDay} ${hours}:${minutes}:${seconds}`}
+      </time>
+      <div className="flip-clock year-part" aria-hidden="true">
         <div>{y1}</div>
         <div>{y2}</div>
         <div>{y3}</div>
@@ -53,7 +61,7 @@ export default function FlipClock() {
         <div>星期</div>
         <div>{weekDay}</div>
       </div>
-      <div className="flip-clock">
+      <div className="flip-clock" aria-hidden="true">
         <FlipDigit value={h1} countdown={false} />
         <FlipDigit value={h2} countdown={false} />
         <span className="separator">:</span>

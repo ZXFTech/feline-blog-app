@@ -23,8 +23,14 @@ for (const theme of ["light", "dark", "sugar", "warm"] as const)
     await page.goto("/");
     const clock = page.locator(".flip-clock").last();
     await expect(clock).toBeVisible();
-    if (theme === "light") await expect(page.locator("html")).not.toHaveClass(/dark|sugar|warm/);
-    else await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${theme}\\b`));
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-theme",
+      theme === "dark" ? "dark" : "light"
+    );
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-theme-preset",
+      theme === "sugar" || theme === "warm" ? theme : "default"
+    );
     await expect(page.getByRole("status").filter({ hasText: "正在加载时钟" })).toHaveCount(0);
     const first = await clock.textContent();
     await expect.poll(() => clock.textContent(), { timeout: 5000 }).not.toBe(first);

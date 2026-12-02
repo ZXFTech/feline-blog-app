@@ -1,90 +1,82 @@
 "use client";
 
-import { getAdjacentBlogs } from "@/db/blogAction";
-import { useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import Icon from "@/components/Icon";
 import { Button } from "@/components/ui/button";
+import { StyledLink } from "@/components/ui/styled-link";
+import { getAdjacentBlogs } from "@/db/blogAction";
 
-interface AdjacentBlogInfo {
-  id: number;
-  title: string;
-  createdAt: Date;
-}
-
-interface Props {
-  id: number;
-}
-
-function AdjacentBlogs({ id }: Props) {
-  const [adjacentBlogs, setAdjacentBlogs] = useState<{
-    prev: AdjacentBlogInfo | null;
-    next: AdjacentBlogInfo | null;
-  }>({
-    prev: null,
-    next: null,
-  });
-
-  const [loading, setLoading] = useState(true);
-
-  const router = useRouter();
+export default function AdjacentBlogs({ id }: { id: number }) {
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{
+    id: number;
+    attempt: number;
+    result: Awaited<ReturnType<typeof getAdjacentBlogs>> | null;
+  }>();
+  const current = loaded?.id === id && loaded.attempt === attempt ? loaded.result : undefined;
 
   useEffect(() => {
-    const getPrevAndNextBlogs = async () => {
-      setLoading(true);
-      const result = await getAdjacentBlogs(id);
-      if (result.status !== "success") {
-        setLoading(false);
-        return;
+    let live = true;
+    getAdjacentBlogs(id).then(
+      (result) => {
+        if (live) setLoaded({ id, attempt, result });
+      },
+      () => {
+        if (live) setLoaded({ id, attempt, result: null });
       }
-      const { prev, next } = result.data;
-
-      setAdjacentBlogs({
-        prev,
-        next,
-      });
-      setLoading(false);
+    );
+    return () => {
+      live = false;
     };
+  }, [id, attempt]);
 
-    getPrevAndNextBlogs();
-  }, [id]);
-
-  if (loading) {
+  if (current === undefined) {
     return (
-      <div className="flex justify-between items-center mt-2 ">
-        <Button materialIcon="Chevron_Left">加载中...</Button>
-        <Button materialIconAfter="Chevron_Right">加载中...</Button>
+      <p role="status" className="mt-2">
+        正在读取相邻文章…
+      </p>
+    );
+  }
+
+  if (current?.status !== "success") {
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-2 p-0">
+        <p role="alert">暂时无法读取相邻文章。</p>
+        <Button onClick={() => setAttempt((previous) => previous + 1)}>重新读取相邻文章</Button>
       </div>
     );
   }
 
+  const { prev: older, next: newer } = current.data;
   return (
-    <div className="flex justify-between items-center mt-2 ">
-      {adjacentBlogs.prev ? (
-        <Button
-          materialIcon="Chevron_Left"
-          onClick={() => router.replace("/blog/" + adjacentBlogs.prev?.id)}
+    <nav
+      aria-label="相邻文章"
+      className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2 p-0"
+    >
+      {older ? (
+        <StyledLink
+          href={`/blog/${older.id}`}
+          aria-label={`较早文章：${older.title}`}
+          className="h-auto min-w-0 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]"
         >
-          {adjacentBlogs.prev?.title}
-        </Button>
+          <Icon icon="chevron_left" aria-hidden="true" />
+          <span className="min-w-0">{older.title}</span>
+        </StyledLink>
       ) : (
-        <Button disabled materialIcon="First_Page">
-          已经是最新啦
-        </Button>
+        <span>没有更早的文章</span>
       )}
-      {adjacentBlogs.next ? (
-        <Button
-          materialIconAfter="Chevron_Right"
-          onClick={() => router.replace("/blog/" + adjacentBlogs.next?.id)}
+      {newer ? (
+        <StyledLink
+          href={`/blog/${newer.id}`}
+          aria-label={`较新文章：${newer.title}`}
+          className="h-auto min-w-0 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]"
         >
-          {adjacentBlogs.next?.title}
-        </Button>
+          <span className="min-w-0">{newer.title}</span>
+          <Icon icon="chevron_right" aria-hidden="true" />
+        </StyledLink>
       ) : (
-        <Button disabled materialIconAfter="Last_Page">
-          已经到最后啦
-        </Button>
+        <span>没有更晚的文章</span>
       )}
-    </div>
+    </nav>
   );
 }
-
-export default AdjacentBlogs;

@@ -1,16 +1,16 @@
 "use client";
 
-import { StyledLink } from "@/components/ui/styled-link";
 import { getStartOfWeek, WeeklyView } from "@/components/DailyStatus/WeeklyView";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ProMessage";
 import { getDailyStatus, getDailyRangeStatus, updateDailyStatus } from "@/db/dailyAction";
 import logger from "@/lib/logger/Logger";
 import { useSearchParams } from "next/navigation";
-import { useState, useEffect } from "react";
-import DailySummary from "../../components/DailyStatus/DailySummary";
-import WorkoutEditor, { WorkoutItemData } from "../../components/DailyStatus/WorkoutEditor";
+import { useEffect, useMemo, useRef, useState } from "react";
+import DailySummary from "@/components/DailyStatus/DailySummary";
+import WorkoutEditor, { type WorkoutItemData } from "@/components/DailyStatus/WorkoutEditor";
 import Content from "@/components/Content";
+import { NeuPanel } from "@/components/ui/neu-panel";
 
 export type WorkoutSetData = {
   reps?: number | null;
@@ -62,70 +62,89 @@ export interface DailyStatus {
   workouts: WorkoutItem[];
 }
 
+function dateKey(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+type ReadState<T> = { key: string; data: T } | { key: string; error: string };
+
 function Daily() {
   const searchParams = useSearchParams();
-
-  const dateParams = searchParams.get("date");
-
-  const [visible, setVisible] = useState(false);
+  const requestedDate = searchParams.get("date") ?? "";
+  const date = new Date(`${requestedDate}T00:00:00Z`);
+  const selectedDateKey =
+    Number.isFinite(date.getTime()) && dateKey(date) === requestedDate
+      ? requestedDate
+      : dateKey(new Date());
+  const selectedDate = useMemo(() => new Date(`${selectedDateKey}T00:00:00Z`), [selectedDateKey]);
+  const [browsedWeek, setBrowsedWeek] = useState<{ fromDate: string; start: Date }>();
+  const weekStart =
+    browsedWeek?.fromDate === selectedDateKey ? browsedWeek.start : getStartOfWeek(selectedDate);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setUTCDate(weekEnd.getUTCDate() + 6);
+  const weekStartKey = dateKey(weekStart);
+  const weekEndKey = dateKey(weekEnd);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const [weekRetry, setWeekRetry] = useState(0);
+  const [daily, setDaily] = useState<ReadState<DailyData | null>>();
+  const [weekly, setWeekly] = useState<ReadState<DailyData[]>>();
+  const [editorDate, setEditorDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [dailyLoading, setDailyLoading] = useState(false);
-
-  const [dailyStatus, setDailyStatus] = useState<DailyData | null>();
-  const [weeklyStatus, setWeeklyStatus] = useState<DailyData[]>([]);
-  const [selectedDate, setSelectedDate] = useState<Date>(
-    dateParams ? new Date(dateParams) : new Date()
-  );
-
-  useEffect(() => {
-    if (!dateParams) return;
-    setSelectedDate(new Date(dateParams));
-  }, [dateParams]);
+  const [saveError, setSaveError] = useState("");
+  const savingRef = useRef(false);
+  const dailyKey = `${selectedDateKey}:${refreshCount}`;
+  const weeklyKey = `${weekStartKey}:${refreshCount}:${weekRetry}`;
+  const currentDaily = daily?.key === dailyKey ? daily : undefined;
+  const currentWeekly = weekly?.key === weeklyKey ? weekly : undefined;
 
   useEffect(() => {
-    const getData = async () => {
-      try {
-        setDailyLoading(true);
-        const result = await getDailyStatus(selectedDate.toISOString().split("T")[0]);
-        if (result.status !== "success") throw new Error(result.message);
-        setDailyStatus(result.data);
-      } catch (error) {
-        logger.error("获取今日数据出错.", error);
-        toast.error("获取今日数据出错");
-      } finally {
-        setDailyLoading(false);
-      }
+    let active = true;
+    getDailyStatus(selectedDateKey)
+      .then((result) => {
+        if (!active) return;
+        setDaily(
+          result.status === "success"
+            ? { key: dailyKey, data: result.data }
+            : { key: dailyKey, error: result.message }
+        );
+      })
+      .catch((error) => {
+        logger.error("获取训练数据失败", error);
+        if (active) setDaily({ key: dailyKey, error: "暂时无法读取当天记录" });
+      });
+    return () => {
+      active = false;
     };
-
-    getData();
-  }, [selectedDate]);
-
-  const onWeekChanged = (startOfWeek: Date) => {
-    getWeeklyData(startOfWeek);
-  };
-
-  const getWeeklyData = async (date?: Date) => {
-    const startOfWeek = getStartOfWeek(date ? date : new Date());
-    const result = await getDailyRangeStatus(
-      startOfWeek.toISOString().slice(0, 10),
-      new Date(startOfWeek.getTime() + 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-    );
-    if (result.status !== "success") {
-      toast.error(result.message);
-      return;
-    }
-    setWeeklyStatus(result.data);
-  };
+  }, [dailyKey, selectedDateKey]);
 
   useEffect(() => {
-    getWeeklyData();
-  }, []);
+    let active = true;
+    getDailyRangeStatus(weekStartKey, weekEndKey)
+      .then((result) => {
+        if (!active) return;
+        setWeekly(
+          result.status === "success"
+            ? { key: weeklyKey, data: result.data }
+            : { key: weeklyKey, error: result.message }
+        );
+      })
+      .catch((error) => {
+        logger.error("获取周训练数据失败", error);
+        if (active) setWeekly({ key: weeklyKey, error: "暂时无法读取本周记录" });
+      });
+    return () => {
+      active = false;
+    };
+  }, [weekStartKey, weekEndKey, weeklyKey]);
 
   const handleSubmit = async (data: WorkoutItemData) => {
-    // 提交训练数据的逻辑
+    if (!editorDate || savingRef.current) return;
+    savingRef.current = true;
+    setLoading(true);
+    setSaveError("");
     try {
-      setLoading(true);
       const result = await updateDailyStatus({
+        date: editorDate,
         workouts: [
           {
             name: data.workoutItemName || "随便动动",
@@ -138,43 +157,73 @@ function Daily() {
             })),
           },
         ],
-        stepCount: 10000,
-        typingCount: 5000,
       });
-      if (result.status !== "success") throw new Error(result.message);
-      setVisible(false);
+      if (result.status !== "success") {
+        setSaveError(result.message);
+        return;
+      }
+      setEditorDate(null);
+      setRefreshCount((count) => count + 1);
       toast.success("训练数据已保存");
     } catch (error) {
       logger.error("保存训练数据失败", error);
-      toast.error("保存训练数据失败");
+      setRefreshCount((count) => count + 1);
+      setSaveError("暂时无法确认保存结果，请核对所选日期的记录后再提交。");
     } finally {
+      savingRef.current = false;
       setLoading(false);
     }
   };
 
   return (
     <Content>
-      <div className="flex flex-col gap-2">
+      <main className="flex flex-col gap-2">
+        <h1 className="sr-only">每日训练</h1>
         <div>
-          <Button onClick={() => setVisible(true)}>添加新训练</Button>
-          <StyledLink href="/playground/workItem">训练项目管理</StyledLink>
+          <Button
+            disabled={!currentDaily || "error" in currentDaily}
+            onClick={() => {
+              setSaveError("");
+              setEditorDate(selectedDateKey);
+            }}
+          >
+            添加新训练
+          </Button>
         </div>
         <WeeklyView
-          weeklyStatus={weeklyStatus}
-          onWeekChanged={onWeekChanged}
+          weeklyStatus={currentWeekly && "data" in currentWeekly ? currentWeekly.data : []}
+          onWeekChanged={(start) => setBrowsedWeek({ fromDate: selectedDateKey, start })}
           selectedDate={selectedDate}
         />
-        <DailySummary dailyData={dailyStatus} loading={dailyLoading} />
-        <WorkoutEditor
-          visible={visible}
-          onSubmit={handleSubmit}
-          onClose={() => {
-            setVisible(false);
-            setLoading(false);
-          }}
-          loading={loading}
-        />
-      </div>
+        {currentWeekly && "error" in currentWeekly ? (
+          <NeuPanel>
+            <p role="alert">{currentWeekly.error}</p>
+            <Button className="self-start" onClick={() => setWeekRetry((count) => count + 1)}>
+              重试读取本周记录
+            </Button>
+          </NeuPanel>
+        ) : null}
+        {currentDaily && "error" in currentDaily ? (
+          <NeuPanel>
+            <p role="alert">{currentDaily.error}</p>
+            <Button onClick={() => setRefreshCount((count) => count + 1)}>重试</Button>
+          </NeuPanel>
+        ) : (
+          <DailySummary dailyData={currentDaily?.data} loading={!currentDaily} />
+        )}
+        {editorDate ? (
+          <WorkoutEditor
+            visible
+            date={editorDate}
+            error={saveError}
+            onSubmit={handleSubmit}
+            onClose={() => {
+              if (!savingRef.current) setEditorDate(null);
+            }}
+            loading={loading}
+          />
+        ) : null}
+      </main>
     </Content>
   );
 }

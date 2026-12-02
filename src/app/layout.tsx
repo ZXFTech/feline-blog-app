@@ -11,6 +11,7 @@ import { PomodoroProvider } from "@/providers/PomodoroProvider";
 import { ThemeProvider, ThemeScript } from "@/components/theme-provider";
 import { headers } from "next/headers";
 import { BlogReadingNavigation } from "@/lib/blog/navigation";
+import { DEFAULT_THEME, themeAttributes } from "@/lib/design-theme";
 import { getSdkConfiguration } from "@/lib/auth/sdk/config";
 import { assertBusinessReady } from "@/lib/auth/sdk/business";
 import { redirect } from "next/navigation";
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
   description: "道阻且长,行则将至。",
 };
 
-const publicRoutes = ["home", "blog", "album", "contact", "todo"];
+const navigationRoutes = ["home", "blog", "album", "contact", "todo", "checklists"];
 
 export default async function RootLayout({
   children,
@@ -62,7 +63,6 @@ export default async function RootLayout({
     }
     redirect(`/auth/setup?returnTo=${encodeURIComponent(target)}`);
   }
-  const routeList = currentUser ? [...publicRoutes, "checklists"] : publicRoutes;
   const initialUser = currentUser
     ? {
         id: currentUser.id,
@@ -75,7 +75,7 @@ export default async function RootLayout({
     : null;
 
   return (
-    <html lang="zh-cn" suppressHydrationWarning>
+    <html lang="zh-cn" {...themeAttributes(DEFAULT_THEME)} suppressHydrationWarning>
       <Head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </Head>
@@ -89,7 +89,7 @@ export default async function RootLayout({
             initialUnavailable={initialUnavailable}
           >
             <PomodoroProvider>
-              <Navbar routeList={routeList} />
+              <Navbar routeList={navigationRoutes} />
               {businessReady ? (
                 children
               ) : (

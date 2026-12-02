@@ -17,7 +17,7 @@ import {
 import { useChecklistItemGrid } from "@/hooks/useChecklistItemGrid";
 import { usePlatformShortcut } from "@/hooks/usePlatformShortcut";
 import { ChecklistItemEditDialog } from "@/components/Checklist/ChecklistItemEditDialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -357,7 +357,6 @@ export function ChecklistForm({
   const expiresKind = useWatch({ control: parent.control, name: "expiresAt.kind" });
   const itemGrid = useChecklistItemGrid<HTMLUListElement>(fields.length);
   const shortcut = usePlatformShortcut();
-  const themeColor = useWatch({ control: parent.control, name: "themeColor" });
 
   const persist = async (values: ChecklistFormValues) => {
     parent.clearErrors("root");
@@ -495,7 +494,6 @@ export function ChecklistForm({
             <span aria-hidden className="shrink-0 text-sm font-medium">
               主题色
             </span>
-            <input type="hidden" {...parent.register("themeColor", { required: "请选择主题色" })} />
             <div
               role="radiogroup"
               aria-label="主题色"
@@ -506,29 +504,31 @@ export function ChecklistForm({
               className={cn("flex flex-wrap gap-3", fillHeight && "gap-2")}
             >
               {THEME_COLOR_OPTIONS.map((option) => (
-                <Button
+                <label
                   key={option.value}
-                  type="button"
-                  size="icon"
-                  role="radio"
-                  aria-checked={themeColor === option.value}
-                  aria-label={option.label}
+                  className="relative inline-flex shrink-0"
                   title={option.label}
-                  className={cn("size-8", themeColor === option.value && "shadow-neu-inset-sm")}
-                  onClick={() =>
-                    parent.setValue("themeColor", option.value, {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    })
-                  }
                 >
-                  <span aria-hidden className="flex items-center justify-center">
+                  <input
+                    type="radio"
+                    aria-label={option.label}
+                    value={option.value}
+                    className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                    {...parent.register("themeColor", { required: "请选择主题色" })}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      buttonVariants({ size: "icon" }),
+                      "size-8 peer-checked:shadow-neu-inset-sm peer-hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] peer-active:scale-[0.99] peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:opacity-65"
+                    )}
+                  >
                     <span
                       className="size-4 rounded-full"
                       style={{ backgroundColor: option.value }}
                     />
                   </span>
-                </Button>
+                </label>
               ))}
             </div>
           </div>

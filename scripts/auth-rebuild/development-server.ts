@@ -5,16 +5,15 @@ import { spawn } from "node:child_process";
 import dotenv from "dotenv";
 import { privateConfigFile } from "./files";
 import { selectConfiguration, serverConfiguration } from "../../src/lib/auth/sdk/configuration";
-import { onlineTarget, onlineServerConfiguration } from "./online-target";
+import { onlineTarget, onlineServerConfiguration, resolveProfilesPath } from "./online-target";
 
 export async function startDevelopment(envFile: string, mode: "local" | "online") {
   const fileValues = dotenv.parse(await privateConfigFile(path.resolve(envFile)));
   const values: NodeJS.ProcessEnv = { ...process.env, ...fileValues, NODE_ENV: "development" };
   if (!fileValues.USER_CENTER_CONFIG_FILE || values.NODE_TLS_REJECT_UNAUTHORIZED === "0")
     throw Error("LOCAL_DEVELOPMENT_CONFIGURATION_REJECTED");
-  const profiles = JSON.parse(
-    (await privateConfigFile(path.resolve(fileValues.USER_CENTER_CONFIG_FILE))).toString("utf8")
-  );
+  const profilesFile = resolveProfilesPath(envFile, fileValues.USER_CENTER_CONFIG_FILE);
+  const profiles = JSON.parse((await privateConfigFile(profilesFile)).toString("utf8"));
   let configuration;
   if (mode === "online") {
     configuration = onlineServerConfiguration(profiles, values);
@@ -47,6 +46,7 @@ export async function startDevelopment(envFile: string, mode: "local" | "online"
   // Center target never selects a production platform DB, origin or session secret.
   const env: NodeJS.ProcessEnv = {
     ...values,
+    USER_CENTER_CONFIG_FILE: profilesFile,
     NODE_EXTRA_CA_CERTS: ca,
     FELINE_SDK_DEV_TARGET: mode === "online" ? "production" : "development",
   };

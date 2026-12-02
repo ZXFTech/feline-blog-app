@@ -1,12 +1,10 @@
 "use client";
 
-import React, { Dispatch, SetStateAction, useCallback, useMemo } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { Button } from "@/components/ui/button";
 import { NeuSurface } from "@/components/ui/neu-surface";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { TodoSearchParams } from "@/types/todo";
 import { InputField } from "@/components/ui/input-field";
-import { debounce } from "@/utils/rateLimiting";
+import { useListSearch } from "@/hooks/use-list-search";
 import { PermissionAccess } from "../Auth/PermissionAccess";
 import Icon from "../Icon";
 
@@ -33,49 +31,34 @@ export const TodoOperationBar = ({
 }: {
   setPanelVisible: Dispatch<SetStateAction<boolean>>;
 }) => {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-
-  const params = new URLSearchParams(searchParams);
+  const { params, content, setContent, pending, update } = useListSearch();
   const pOrderBy = params.get("orderBy") || "desc";
   const pTodoStatus = params.get("finished") || "";
 
-  const updateSearchParams = useCallback(
-    (key: keyof TodoSearchParams, value: string) => {
-      const params = new URLSearchParams(searchParams);
-
-      if (value) {
-        params.set(key, value);
-      } else {
-        params.delete(key);
-      }
-      router.replace(`${pathname}?${params}`);
-    },
-    [searchParams, router, pathname]
-  );
-
-  const debounceUpdate = useMemo(
-    () =>
-      debounce((key: keyof TodoSearchParams, value: string) => updateSearchParams(key, value), 500),
-    [updateSearchParams]
-  );
-
   const switchTodoStatus = (status: string) => {
-    updateSearchParams("finished", status !== null ? status : "");
+    update({ finished: status, content });
   };
 
   const switchOrderBy = () => {
-    updateSearchParams("orderBy", pOrderBy === "asc" ? "desc" : "asc");
+    update({ orderBy: pOrderBy === "asc" ? "desc" : "asc", content });
   };
 
   return (
-    <div className="flex flex-row flex-wrap items-center justify-between mb-2 sticky right-0 left-0 top-0 z-100 bg-background">
+    <div
+      aria-busy={pending}
+      className="flex flex-row flex-wrap items-center justify-between mb-2 sticky right-0 left-0 top-0 z-100 bg-background"
+    >
       <div className="flex flex-row gap-2">
         <InputField
-          prefix={<Icon icon="search" />}
+          aria-label="搜索待办"
+          prefix={<Icon icon="search" aria-hidden="true" />}
+          value={content}
           clearable
-          onChange={(e) => debounceUpdate("content", e.target.value)}
+          onChange={(event) => setContent(event.target.value)}
+          onClear={() => {
+            setContent("");
+            update({ content: "" });
+          }}
         />
         <Button
           className="p-1!"
@@ -89,10 +72,16 @@ export const TodoOperationBar = ({
           </span>
         </Button>
       </div>
-      <NeuSurface elevation="flat" className="flex flex-row-reverse flex-wrap ">
+      <NeuSurface
+        elevation="flat"
+        className="flex flex-wrap"
+        role="group"
+        aria-label="待办状态筛选"
+      >
         {TODO_STATUS_BUTTON_LIST.map((item) => (
           <Button
             variant={`${pTodoStatus === item.status ? "primary" : "default"}`}
+            aria-pressed={pTodoStatus === item.status}
             key={item.id}
             onClick={() => {
               switchTodoStatus(item.status);

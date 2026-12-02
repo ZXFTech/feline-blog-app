@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { PomodoroEndReason, PomodoroType } from "../../../generated/prisma-postgres/enums";
 import type { PomodoroHistoryRecord } from "@/types/pomodoro";
 import PomodoroHistoryPanel from "./PomodoroHistoryPanel";
@@ -28,6 +28,7 @@ const baseProps = {
   failedCount: 1,
   conflictCount: 3,
   pausedReason: null,
+  onRetry: () => {},
 };
 
 describe("PomodoroHistoryPanel", () => {
@@ -62,5 +63,14 @@ describe("PomodoroHistoryPanel", () => {
 
     expect(screen.getByText("2026年8月30日")).toBeVisible();
     expect(screen.getByText("这一天还没有番茄钟记录。")).toBeVisible();
+  });
+
+  it("offers a retry without treating a failed read as an empty day", () => {
+    const onRetry = vi.fn();
+    render(<PomodoroHistoryPanel {...baseProps} records={[]} error="读取失败" onRetry={onRetry} />);
+
+    expect(screen.queryByText("这一天还没有番茄钟记录。")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "重试读取历史" }));
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 });

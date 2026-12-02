@@ -13,6 +13,7 @@ import pg from "pg";
 import dotenv from "dotenv";
 import { onlineTarget as target, onlineDirectory } from "./online-target";
 import { privateDirectory, privateConfigFile } from "./files";
+import { readOnlineInputs } from "./online-configuration";
 
 const directory = () => path.join(onlineDirectory(), "postgres");
 const digest = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
@@ -155,21 +156,96 @@ export function onlineAdminSql(sql: string, database = "postgres") {
     sql
   );
 }
+export async function openOnlineMaintenanceConnection() {
+  const resource = await readOnlineResource();
+  assertOnlineResources(resource);
+  if (
+    resource.phase !== "schema-ready" ||
+    !resource.systemIdentifier ||
+    onlineAdminSql("SELECT system_identifier FROM pg_control_system();\n", target.database) !==
+      resource.systemIdentifier
+  )
+    throw Error("ONLINE_LOCAL_CLUSTER_MISMATCH");
+
+  const directory = onlineDirectory();
+  const maintenance = dotenv.parse(
+    await privateConfigFile(path.join(directory, ".env.maintenance.local"))
+  );
+  const url = new URL(maintenance.POSTGRES_MIGRATION_URL);
+  const ca = fs.readFileSync(path.join(directory, "postgres/tls/rootCA.pem"), "utf8");
+  if (
+    url.protocol !== "postgresql:" ||
+    url.hostname !== target.databaseHost ||
+    url.port !== String(target.databasePort) ||
+    url.pathname !== "/" + target.database ||
+    url.username !== target.maintenanceRole ||
+    !url.password ||
+    url.search ||
+    url.hash ||
+    maintenance.POSTGRES_SSL_CA !== ca
+  )
+    throw Error("ONLINE_LOCAL_MAINTENANCE_BINDING_REJECTED");
+
+  const client = new pg.Client({
+    host: target.databaseHost,
+    port: target.databasePort,
+    database: target.database,
+    user: target.maintenanceRole,
+    password: decodeURIComponent(url.password),
+    ssl: { ca, rejectUnauthorized: true },
+    connectionTimeoutMillis: 5000,
+    query_timeout: 10000,
+  });
+  try {
+    await client.connect();
+    const {
+      rows: [identity],
+    } = await client.query(`
+      SELECT current_database() AS database, session_user AS username,
+        (SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()) AS tls,
+        (SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname=current_database()) AS owner,
+        (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='public') AS schema_owner,
+        current_user=session_user AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR
+          rolreplication OR rolbypassrls) AS restricted
+      FROM pg_roles WHERE rolname=session_user
+    `);
+    if (
+      identity?.database !== target.database ||
+      identity.username !== target.maintenanceRole ||
+      identity.owner !== target.maintenanceRole ||
+      identity.schema_owner !== target.maintenanceRole ||
+      !identity.tls ||
+      !identity.restricted
+    )
+      throw Error("ONLINE_LOCAL_MAINTENANCE_IDENTITY_REJECTED");
+    return client;
+  } catch (error) {
+    await client.end().catch(() => {});
+    throw error;
+  }
+}
+
 export function verifyExistingResources(
   previous: { existingContainers: string[]; existingVolumes: string[] },
   containers: Set<string>,
   volumes: Set<string>
 ) {
+  const protectedName = /^(?:feline[-_]blog|feline[-_]center[-_]only|user[-_]center)(?:[-_]|$)/;
   const missing = previous.existingContainers.filter((item) => !containers.has(item));
   const protectedMissing = missing.filter((item) =>
-    /^(?:feline-blog|feline-center-only|user-center)(?:-|$)/.test(item.split(" ").at(-1) ?? "")
+    protectedName.test(item.split(" ").at(-1) ?? "")
   );
-  if (protectedMissing.length || previous.existingVolumes.some((item) => !volumes.has(item)))
+  const missingVolumes = previous.existingVolumes.filter((item) => !volumes.has(item));
+  if (
+    protectedMissing.length ||
+    missingVolumes.some((item) => protectedName.test(item) || /^[a-f0-9]{64}$/.test(item))
+  )
     throw Error("EXISTING_PROTECTED_RESOURCES_CHANGED");
   return {
     protectedResourcesPreserved: true,
-    existingResourcesPreserved: missing.length === 0,
+    existingResourcesPreserved: missing.length === 0 && missingVolumes.length === 0,
     unrelatedContainerChanges: missing.length,
+    unrelatedVolumeChanges: missingVolumes.length,
   };
 }
 async function credentials(): Promise<{ admin: string; runtime: string; maintenance: string }> {
@@ -186,6 +262,25 @@ async function credentials(): Promise<{ admin: string; runtime: string; maintena
   return values;
 }
 async function prepareDatabase() {
+  const { values, bindings } = await readOnlineInputs();
+  const caEnv = "PLATFORM_DEVELOPMENT_POSTGRES_SSL_CA";
+  if (!(bindings.databaseUrlEnv in values) || values[bindings.databaseUrlEnv]?.trim())
+    throw Error("ONLINE_LOCAL_RUNTIME_URL_NOT_EMPTY");
+  if (!(caEnv in values)) throw Error("ONLINE_LOCAL_CA_VARIABLE_MISSING");
+  const mkcert = path.resolve(
+    process.env.FELINE_LOCAL_MKCERT || "../user-center/.local/tools/mkcert.exe"
+  );
+  if (
+    digest(fs.readFileSync(mkcert)) !==
+    "d2660b50a9ed59eada480750561c96abc2ed4c9a38c6a24d93e30e0977631398"
+  )
+    throw Error("MKCERT_DIGEST_MISMATCH");
+  const caRoot = process.env.CAROOT || path.join(process.env.LOCALAPPDATA ?? "", "mkcert");
+  const ca = fs.readFileSync(path.join(caRoot, "rootCA.pem"));
+  const platformCa = fs.readFileSync(".feline-blog/auth-rebuild/local/tls/rootCA.pem");
+  const configuredCa = values[caEnv]?.replace(/\\n/g, "\n").trim();
+  if (digest(ca) !== digest(platformCa) || (configuredCa && configuredCa !== ca.toString().trim()))
+    throw Error("EXISTING_CA_MISMATCH");
   try {
     fs.lstatSync(directory());
     throw Error("ONLINE_LOCAL_RESOURCES_ALREADY_EXIST");
@@ -244,17 +339,7 @@ async function prepareDatabase() {
     flag: "wx",
     mode: 0o600,
   });
-  const caRoot = path.join(process.env.LOCALAPPDATA ?? "", "mkcert");
-  const ca = fs.readFileSync(path.join(caRoot, "rootCA.pem"));
-  if (digest(ca) !== digest(fs.readFileSync(".feline-blog/auth-rebuild/local/tls/rootCA.pem")))
-    throw Error("EXISTING_CA_MISMATCH");
   fs.writeFileSync(path.join(directory(), "tls/rootCA.pem"), ca, { flag: "wx" });
-  const mkcert = path.resolve("../user-center/.local/tools/mkcert.exe");
-  if (
-    digest(fs.readFileSync(mkcert)) !==
-    "d2660b50a9ed59eada480750561c96abc2ed4c9a38c6a24d93e30e0977631398"
-  )
-    throw Error("MKCERT_DIGEST_MISMATCH");
   const cert = path.join(directory(), "tls/server.pem"),
     key = path.join(directory(), "tls/server-key.pem");
   const issued = spawnSync(
@@ -445,16 +530,26 @@ async function initializeDatabase() {
     ) + "\n",
     { flag: "wx" }
   );
+  const { bindings } = await readOnlineInputs();
   const envFile = path.join(onlineDirectory(), ".env.blog.local");
   const before = (await privateConfigFile(envFile)).toString("utf8");
-  if (dotenv.parse(before)[target.databaseUrlEnv])
-    throw Error("ONLINE_LOCAL_RUNTIME_URL_ALREADY_SET");
+  const values = dotenv.parse(before);
+  const caEnv = "PLATFORM_DEVELOPMENT_POSTGRES_SSL_CA";
+  if (!(bindings.databaseUrlEnv in values) || values[bindings.databaseUrlEnv]?.trim())
+    throw Error("ONLINE_LOCAL_RUNTIME_URL_NOT_EMPTY");
+  if (!(caEnv in values)) throw Error("ONLINE_LOCAL_CA_VARIABLE_MISSING");
+  const updated = before.replace(
+    new RegExp("^" + bindings.databaseUrlEnv + "=.*$", "m"),
+    () => bindings.databaseUrlEnv + "=" + JSON.stringify(url(target.runtimeRole, secret.runtime))
+  );
   fs.writeFileSync(
     envFile,
-    before.replace(
-      new RegExp("^" + target.databaseUrlEnv + "=.*$", "m"),
-      () => target.databaseUrlEnv + "=" + JSON.stringify(url(target.runtimeRole, secret.runtime))
-    )
+    values[caEnv]?.trim()
+      ? updated
+      : updated.replace(
+          new RegExp("^" + caEnv + "=.*$", "m"),
+          () => caEnv + "=" + JSON.stringify(ca)
+        )
   );
   await privateConfigFile(path.join(onlineDirectory(), ".env.maintenance.local"));
   state.phase = "initialized";

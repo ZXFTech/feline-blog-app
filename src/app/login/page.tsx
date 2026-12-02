@@ -16,13 +16,16 @@ export default async function Login({
     data = { config, returnTo };
   } catch {
     return (
-      <AuthFrame title="登录暂时不可用">
+      <AuthFrame title="登录暂时不可用" currentPage="/login">
         <p role="alert">认证配置或返回地址暂时不可用，请稍后重试。</p>
+        <a href="/login" className="underline">
+          重新打开登录页
+        </a>
       </AuthFrame>
     );
   }
   return (
-    <AuthFrame title="登录 neon cat">
+    <AuthFrame title="登录 neon cat" currentPage="/login">
       <p>使用用户中心登录。首次登录后，请确认邮箱并填写博客昵称。</p>
       <SdkControls config={data.config.publicConfig} returnTo={data.returnTo} />
     </AuthFrame>

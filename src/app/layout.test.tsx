@@ -122,6 +122,8 @@ describe("RootLayout authentication hydration", () => {
 
     expect(themeScriptIndex).toBeGreaterThan(-1);
     expect(themeScriptIndex).toBeLessThan(contentIndex);
-    expect(markup).toContain('<html lang="zh-cn">');
+    expect(markup).toContain(
+      '<html lang="zh-cn" data-design-theme="feline" data-theme="light" data-theme-preset="default">'
+    );
   });
 });

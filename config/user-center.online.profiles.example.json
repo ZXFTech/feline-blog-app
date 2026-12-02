@@ -4,7 +4,7 @@
   "runtimes": {
     "development": {
       "platformOrigin": "https://blog.user-center.test:3445",
-      "sessionSecretEnv": "LOCAL_ONLINE_SESSION_SECRET",
+      "sessionSecretEnv": "PLATFORM_DEVELOPMENT_SESSION_SECRET",
       "clients": {
         "production": {
           "clientId": "",
@@ -12,7 +12,7 @@
         }
       },
       "database": {
-        "urlEnv": "LOCAL_ONLINE_DATABASE_URL",
+        "urlEnv": "PLATFORM_DEVELOPMENT_DATABASE_URL",
         "hostname": "127.0.0.1",
         "port": 54332,
         "database": "feline_blog_sdk_online_dev",

@@ -54,15 +54,16 @@ it("does not execute a migration left outside the reviewed snapshot", () => {
 it("records unrelated container changes without weakening blog/database preservation", () => {
   const previous = {
     existingContainers: ["old-blog feline-blog-sdk-postgres", "other unrelated-interface"],
-    existingVolumes: ["feline_blog_sdk_postgres_data"],
+    existingVolumes: ["feline_blog_sdk_postgres_data", "other-project_build"],
   };
-  const volumes = new Set(previous.existingVolumes);
+  const volumes = new Set([previous.existingVolumes[0]]);
   expect(
     verifyExistingResources(previous, new Set([previous.existingContainers[0]]), volumes)
   ).toMatchObject({
     protectedResourcesPreserved: true,
     existingResourcesPreserved: false,
     unrelatedContainerChanges: 1,
+    unrelatedVolumeChanges: 1,
   });
   expect(() => verifyExistingResources(previous, new Set(), volumes)).toThrow(
     "EXISTING_PROTECTED_RESOURCES_CHANGED"

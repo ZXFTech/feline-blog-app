@@ -10,16 +10,24 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   read: vi.fn(),
+  findTrash: vi.fn(),
 }));
 vi.mock("@/lib/auth/userAuth", () => ({ requireAuth: mocks.auth }));
 vi.mock("@/lib/logger/Logger", () => ({ default: { error: vi.fn() } }));
-vi.mock("@/db/client", () => ({ default: { $transaction: mocks.transaction } }));
+vi.mock("@/db/client", () => ({
+  default: {
+    $transaction: mocks.transaction,
+    $queryRaw: mocks.query,
+    checklist: { findMany: mocks.findTrash },
+  },
+}));
 vi.mock("@/lib/auth/sdk/config", () => ({ getSdkDatabaseSchema: () => "public" }));
 vi.mock("@/lib/checklists/cursor", () => ({
   readChecklistCursor: vi.fn(),
   signChecklistCursor: vi.fn(),
 }));
-import { addChecklistItem } from "./checklistAction";
+import { readChecklistCursor } from "@/lib/checklists/cursor";
+import { addChecklistItem, getChecklistTrash } from "./checklistAction";
 
 const input = {
   checklistId: "8dce63b7-5cda-4398-9167-bfa7f4a9c721",
@@ -132,5 +140,51 @@ describe("addChecklistItem", () => {
   it("reports a transaction failure without reporting success", async () => {
     mocks.transaction.mockRejectedValue(new Error("unavailable"));
     expect((await addChecklistItem(input)).status).toBe("temporary_failure");
+  });
+});
+
+describe("getChecklistTrash", () => {
+  it("keeps the cursor boundary and the search condition on the same page", async () => {
+    const orderAt = new Date("2026-09-22T10:00:00Z");
+    const afterId = "8dce63b7-5cda-4398-9167-bfa7f4a9c721";
+    mocks.query.mockReset().mockResolvedValue([{ now }]);
+    mocks.findTrash.mockResolvedValue([]);
+    vi.mocked(readChecklistCursor).mockReturnValue({
+      v: 1,
+      expires: now.getTime() + 60_000,
+      kind: "trash",
+      ownerId: "owner",
+      asOf: now.toISOString(),
+      orderAt: orderAt.toISOString(),
+      id: afterId,
+      expiry: "expired",
+      confirmation: "all",
+      q: "发布",
+    });
+
+    expect((await getChecklistTrash({ q: "发布", cursor: "signed-cursor" })).status).toBe(
+      "success"
+    );
+    expect(mocks.findTrash).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: "owner",
+          AND: [
+            { OR: [{ deletedAt: { lt: orderAt } }, { deletedAt: orderAt, id: { gt: afterId } }] },
+            {
+              OR: [
+                { name: { contains: "发布", mode: "insensitive" } },
+                {
+                  items: {
+                    some: { deletedAt: null, detail: { contains: "发布", mode: "insensitive" } },
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+        orderBy: [{ deletedAt: "desc" }, { id: "asc" }],
+      })
+    );
   });
 });

@@ -18,10 +18,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NeuPanel } from "@/components/ui/neu-panel";
+import { THEMES, themeAttributes } from "@/lib/design-theme";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_COMPONENT = "button";
-const themeClasses = { light: "light", dark: "dark", sugar: "sugar", warm: "warm" } as const;
 
 function DemoLoading() {
   return (
@@ -107,7 +107,11 @@ function CatalogNavigation({
   onSelect: (entry: CatalogEntry) => void;
 }) {
   const results = searchCatalog(query, entries);
-  const ready = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const ready = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   return (
     <div className="space-y-5 p-1">
@@ -380,35 +384,32 @@ export function AlbumShowcase({ entries = catalogEntries }: { entries?: readonly
                 </p>
               </div>
               <div className="grid gap-4 xl:grid-cols-2">
-                {(Object.entries(themeClasses) as Array<[keyof typeof themeClasses, string]>).map(
-                  ([theme, themeClass]) => (
-                    <div
-                      key={theme}
-                      data-album-theme={theme}
-                      className={cn(
-                        themeClass,
-                        "rounded-xl bg-background p-4 text-foreground shadow-neu-inset"
-                      )}
-                    >
-                      <div className="mb-3 flex items-center justify-between">
-                        <span className="text-sm font-semibold capitalize">{theme}</span>
-                        <Badge>{theme}</Badge>
-                      </div>
-                      <DemoErrorBoundary
-                        componentName={selectedEntry.nameZh}
-                        componentSlug={selectedEntry.slug}
-                        resetKey={`${resetKey}-${theme}`}
-                        onRetry={retry}
-                      >
-                        <Demo
-                          key={`${resetKey}-${theme}-${themeScenario.scenarioId}`}
-                          {...themeScenario.render}
-                          instanceId={theme}
-                        />
-                      </DemoErrorBoundary>
+                {THEMES.map((theme) => (
+                  <div
+                    key={theme}
+                    data-album-theme={theme}
+                    data-theme-preview=""
+                    {...themeAttributes(theme)}
+                    className="rounded-xl bg-background p-4 text-foreground shadow-neu-inset"
+                  >
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="text-sm font-semibold capitalize">{theme}</span>
+                      <Badge>{theme}</Badge>
                     </div>
-                  )
-                )}
+                    <DemoErrorBoundary
+                      componentName={selectedEntry.nameZh}
+                      componentSlug={selectedEntry.slug}
+                      resetKey={`${resetKey}-${theme}`}
+                      onRetry={retry}
+                    >
+                      <Demo
+                        key={`${resetKey}-${theme}-${themeScenario.scenarioId}`}
+                        {...themeScenario.render}
+                        instanceId={theme}
+                      />
+                    </DemoErrorBoundary>
+                  </div>
+                ))}
               </div>
             </section>
           ) : null}

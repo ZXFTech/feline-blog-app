@@ -14,13 +14,13 @@ interface Props {
 function DailySummary({ dailyData, loading = false }: Props) {
   if (loading) {
     return (
-      <NeuSurface>
+      <NeuSurface role="status" aria-label="正在读取当天训练记录">
         <IconSpinner />
       </NeuSurface>
     );
   }
   if (!dailyData) {
-    return <NeuSurface>今日暂无训练</NeuSurface>;
+    return <NeuSurface>所选日期暂无训练</NeuSurface>;
   }
 
   return (
@@ -34,7 +34,7 @@ function DailySummary({ dailyData, loading = false }: Props) {
           </Tag>
           {/* <PenLine className="w-4 h-4" /> */}
           <Tag icon="Border_Color" className="text-slate-700">
-            {dailyData.stepCount}
+            {dailyData.typingCount}
           </Tag>
         </div>
       </div>

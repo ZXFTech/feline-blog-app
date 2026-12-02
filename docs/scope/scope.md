@@ -45,6 +45,7 @@ _这些是帮助你保持开发顺序的建议，不是强制流程。你可以�
 | 32  | Blog 容器间距与窄屏布局修复 | Blog P2 | planned |
 | 33  | Blog 编辑预览与操作修复 | Blog P2 | in-progress |
 | 34  | User Center SDK 认证重建与单账号数据恢复 | Auth | in-progress |
+| 35  | 设计规范与主题格式对齐 | Maintenance | in-progress |
 
 ## Current product
 
@@ -357,6 +358,19 @@ code in `src/app/globals.css`, `src/components/ui/`, `src/components/Checklist/`
   - [x] 完成本地生命周期、旧命令映射、文档和测试，covers `AC-9`, `AC-10`, `AC-11`, `AC-12`
 - [x] Verify it: `/check verify 本地 PostgreSQL 开发与迁移隔离`
 - [x] Test it: `/test 本地 PostgreSQL 开发与迁移隔离`
+
+### 35. 设计规范与主题格式对齐 · in-progress
+
+按参考规范整理设计文档、主题文件及主题标记，让现有设计系统可按统一格式维护。
+**Done when:** 规范入口、主题层级和属性映射已对齐，四套全局配色、局部预览、布局和主题切换通过迁移前后等价验证。
+
+- [x] Design it (spec): [0020](../specs/0020-design-theme-format-alignment.md)
+- [x] Build it: `/develop 设计规范与主题格式对齐`
+  - [x] 整理设计规范与主题文件。
+  - [x] 迁移主题层级和属性。
+- [x] Verify it: [迁移前后等价验证](../specs/0020-design-theme-format-alignment.md#verification)
+- [x] Test it: Vitest 1176 项通过，Chromium 桌面与手机模拟、WebKit 手机重点回归通过。
+      code in `design-system/guidelines/`, `src/design-system/feline/`, `src/themes/`, `src/lib/design-theme.ts`
 
 ## 认证升级：从零接入与单账号数据恢复
 

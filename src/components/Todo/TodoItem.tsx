@@ -18,7 +18,7 @@ interface Props {
 function TodoItem({ todo, onTodoClick, onTodoDelete, onTodoUpdate, editable = true }: Props) {
   return (
     <div className="flex items-start justify-center gap-2">
-      <NeuSurface className="m-0! border border-border p-1! leading-0">
+      <NeuSurface className="m-0! border border-border p-1! leading-0" aria-hidden="true">
         {todo.finished ? (
           <Icon className="text-green-700" size="xl" icon="select_check_box" />
         ) : (
@@ -27,6 +27,8 @@ function TodoItem({ todo, onTodoClick, onTodoDelete, onTodoUpdate, editable = tr
       </NeuSurface>
       <Button
         onClick={() => editable && onTodoClick?.(todo)}
+        aria-label={`标记完成：${todo.content}`}
+        aria-pressed={todo.finished}
         className={`m-0! block! h-auto! min-w-0 flex-1 overflow-hidden! bg-background p-3! text-start text-foreground shadow-neu-raised ${
           !editable && "cursor-not-allowed!"
         }`}
@@ -57,11 +59,13 @@ function TodoItem({ todo, onTodoClick, onTodoDelete, onTodoUpdate, editable = tr
         <Button
           className="m-1! mb-2! h-auto! bg-background p-2! text-foreground shadow-neu-raised"
           materialIcon="edit"
+          aria-label={`编辑待办：${todo.content}`}
           onClick={() => onTodoUpdate?.(todo)}
         ></Button>
         <Button
           className="m-1! h-auto! bg-background p-2! text-foreground shadow-neu-raised"
           materialIcon="delete"
+          aria-label={`删除待办：${todo.content}`}
           onClick={() => onTodoDelete?.(todo.id!)}
         ></Button>
       </div>

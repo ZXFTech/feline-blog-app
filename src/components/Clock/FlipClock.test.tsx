@@ -18,6 +18,15 @@ describe("homepage clock hydration", () => {
     const clock = render(<FlipClock />);
     expect(clock.container.textContent).toContain("星期一");
   });
+  it("offers one readable time and hides decorative digits from the accessibility tree", () => {
+    const now = new Date(2026, 9, 19, 12, 34, 56);
+    vi.setSystemTime(now);
+    const { container } = render(<FlipClock />);
+    expect(container.querySelectorAll("time")).toHaveLength(1);
+    expect(container.querySelector("time")).toHaveAttribute("datetime", now.toISOString());
+    expect(container.querySelector("time")).toHaveTextContent("2026年10月19日 星期一 12:34:56");
+    expect(container.querySelectorAll('.flip-clock[aria-hidden="true"]')).toHaveLength(2);
+  });
   it("renders the same server placeholder when the request and hydration cross a second or date boundary", () => {
     vi.setSystemTime(new Date("2026-10-18T23:59:59.900Z"));
     const server = renderToString(<FlipClock />);

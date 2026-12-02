@@ -123,10 +123,8 @@ for (const mode of ["创建模式", "编辑模式"] as const)
         element.parentElement!.style.width = "";
       });
       await page.setViewportSize({ width: 390, height: 844 });
-      for (const theme of ["light", "dark", "sugar", "warm"]) {
-        await page.evaluate((value) => {
-          document.documentElement.className = value;
-        }, theme);
+      for (const theme of ["Light", "Dark", "Sugar", "Warm"]) {
+        await page.getByRole("radio", { name: theme }).click();
         await expectGeometry(grid);
       }
       await grid.locator("..").screenshot({

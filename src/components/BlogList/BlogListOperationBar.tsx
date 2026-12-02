@@ -1,70 +1,54 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import React, { useCallback, useMemo } from "react";
+import Icon from "@/components/Icon";
 import { Button } from "@/components/ui/button";
 import { NeuSurface } from "@/components/ui/neu-surface";
 import { InputField } from "@/components/ui/input-field";
-import { debounce } from "@/utils/rateLimiting";
-import { PermissionAccess } from "@/components/Auth/PermissionAccess";
+import { StyledLink } from "@/components/ui/styled-link";
+import { useListSearch } from "@/hooks/use-list-search";
 
-export const BlogListOperationBar = () => {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const orderBy = searchParams.get("orderBy") || "desc";
-
-  const updateSearchParams = useCallback(
-    (key: string, value: string) => {
-      const params = new URLSearchParams(searchParams);
-
-      if (params.get(key) === value) {
-        return;
-      }
-
-      if (value) {
-        params.set(key, value);
-      } else {
-        params.delete(key);
-      }
-      router.replace(`${pathname}?${params}`);
-    },
-    [searchParams, router, pathname]
-  );
-
-  const debounceUpdate = useMemo(
-    () => debounce((key: string, value: string) => updateSearchParams(key, value), 500),
-    [updateSearchParams]
-  );
-
-  const switchOrderBy = () => {
-    updateSearchParams("orderBy", orderBy === "asc" ? "desc" : "asc");
-  };
+export function BlogListOperationBar({ canWrite = false }: { canWrite?: boolean }) {
+  const { params, content, setContent, pending, update } = useListSearch();
+  const orderAscending = params.get("orderBy") === "asc";
 
   return (
-    <div className="flex flex-col gap-4 mb-4 sticky right-0 left-0 top-0 z-100">
-      <NeuSurface elevation="flat" className="flex flex-row flex-wrap items-center justify-between">
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <InputField onChange={(e) => debounceUpdate("content", e.target.value)} />
+    <div className="sticky inset-x-0 top-0 z-100 mb-4 flex flex-col gap-4 p-0" aria-busy={pending}>
+      <NeuSurface elevation="flat" className="flex flex-wrap items-center justify-between p-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 p-0">
+          <InputField
+            className="min-w-0"
+            aria-label="搜索文章正文"
+            placeholder="搜索文章正文"
+            clearable
+            value={content}
+            onChange={(event) => setContent(event.target.value)}
+            onClear={() => {
+              setContent("");
+              update({ content: "" });
+            }}
+          />
           <Button
-            materialIcon={`${
-              orderBy === "desc" ? "keyboard_double_arrow_up" : "keyboard_double_arrow_down"
-            }`}
+            materialIcon={
+              orderAscending ? "keyboard_double_arrow_down" : "keyboard_double_arrow_up"
+            }
             className="p-1!"
-            onClick={switchOrderBy}
+            onClick={() => update({ orderBy: orderAscending ? "desc" : "asc", content })}
           >
             <span className="font-medium tracking-wider">
-              {orderBy === "desc" ? "按时间正序" : "按时间倒序"}
+              {orderAscending ? "按时间倒序" : "按时间正序"}
             </span>
           </Button>
-          <PermissionAccess>
-            <Button materialIcon="add_box" onClick={() => router.push("/blog/new")}>
-              <span className="font-medium tracking-wider">新建</span>
-            </Button>
-            <Button onClick={() => router.push("/blog/drafts")}>我的草稿</Button>
-          </PermissionAccess>
+          {canWrite ? (
+            <>
+              <StyledLink href="/blog/new">
+                <Icon aria-hidden="true" icon="add_box" />
+                <span className="font-medium tracking-wider">新建</span>
+              </StyledLink>
+              <StyledLink href="/blog/drafts">我的草稿</StyledLink>
+            </>
+          ) : null}
         </div>
       </NeuSurface>
     </div>
   );
-};
+}

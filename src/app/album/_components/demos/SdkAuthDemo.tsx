@@ -1,11 +1,15 @@
 "use client";
 import { useState } from "react";
+import { ContactEmailConfirmation } from "@/components/Auth/ContactEmailConfirmation";
 import { AuthActionButton } from "@/components/Auth/SdkAuth";
 import { ProfileSetupForm } from "@/components/Auth/ProfileSetupForm";
 import { NeuPanel } from "@/components/ui/neu-panel";
 import type { DemoProps } from "@/app/album/_components/catalog";
+const authenticationEmail = "account.reader@example.test";
+
 export default function SdkAuthDemo({ compact = false }: DemoProps) {
   const [message, setMessage] = useState("");
+  const [contactEmail, setContactEmail] = useState("previous.reader@example.test");
   if (compact)
     return (
       <NeuPanel>
@@ -33,6 +37,30 @@ export default function SdkAuthDemo({ compact = false }: DemoProps) {
           }}
         />
         {message ? <p role="status">{message}</p> : null}
+      </NeuPanel>
+      <NeuPanel>
+        <h2>博客联系邮箱</h2>
+        <dl>
+          <dt>当前认证邮箱</dt>
+          <dd>{authenticationEmail}</dd>
+          <dt>已确认联系邮箱</dt>
+          <dd>{contactEmail}</dd>
+        </dl>
+        <ContactEmailConfirmation
+          contactEmail={contactEmail}
+          authenticationEmail={authenticationEmail}
+        >
+          <ProfileSetupForm
+            action="confirm-email"
+            email={authenticationEmail}
+            emailDigest={"b".repeat(64)}
+            showEmail={false}
+            submit={async () => {
+              setContactEmail(authenticationEmail);
+              return { returnTo: "/profile" };
+            }}
+          />
+        </ContactEmailConfirmation>
       </NeuPanel>
       <NeuPanel>
         <h2>博客资料确认</h2>

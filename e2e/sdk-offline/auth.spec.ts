@@ -26,6 +26,23 @@ test("Album profile and logout fixtures perform no auth or data requests", async
       authRequests.push(new URL(request.url()).pathname);
   });
   await page.goto("/album?component=sdk-auth");
+  const emails = page.getByRole("heading", { name: "博客联系邮箱", exact: true }).locator("..");
+  const summary = emails.getByText("重新确认联系邮箱", { exact: true });
+  const confirm = emails.getByRole("button", { name: "确认当前邮箱", exact: true });
+
+  await expect(emails.getByText("previous.reader@example.test", { exact: true })).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await summary.press("Enter");
+  await expect(confirm).toBeHidden();
+  await expect(emails.getByText("previous.reader@example.test", { exact: true })).toBeVisible();
+  await summary.press("Enter");
+  await emails
+    .getByRole("checkbox", { name: "我确认将此邮箱保存为博客联系邮箱", exact: true })
+    .check();
+  await confirm.click();
+  await expect(emails.getByText("account.reader@example.test", { exact: true })).toHaveCount(2);
+  await expect(summary).toHaveCount(0);
+
   const form = page
     .locator("form")
     .filter({ has: page.getByRole("button", { name: "完成博客资料" }) });

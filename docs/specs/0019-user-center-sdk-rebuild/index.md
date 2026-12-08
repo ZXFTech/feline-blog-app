@@ -69,7 +69,7 @@ Prisma `User.username` 必须有默认值，避免 Better Auth 创建认证用�
 3. 未完成资料返回 unmapped，UI 文案为“完成博客资料”，导航到 `/auth/setup`。不出现旧账号认领、审批或按邮箱查找账号的操作。
 4. setup DTO 明确区分 `action=complete-profile` 与 `action=confirm-email`，均要求 `emailConfirmed=true` 和展示邮箱的 `emailSnapshotDigest`；只有完成资料操作接收昵称及可选的允许 returnTo。邮箱值仅来自服务端 SDK identity.profile，浏览器不能指定写入邮箱。展示摘要为展示字符串 UTF-8 的 SHA256，服务端与本次 identity 重新计算比较，不一致返回 409 并要求刷新确认；摘要只防止过期界面确认，不是身份或近期邮箱验证证明。
 5. 昵称去首尾空白，1 至 64 个 Unicode 字符，不允许控制字符。完成资料时在短事务中锁当前 User，复查 identity 对应的本地用户和邮箱未改变，一次写入 username、profileCompletedAt、profileEmailSnapshot、profileEmailConfirmedAt、businessCreatedAt、businessUpdatedAt，所有初始业务时间取本次服务端时间。role 不在 DTO 中。已经完成资料的重复 complete-profile 返回存储结果，不覆盖昵称或快照。
-6. 已完成资料的用户可在账号页通过 confirm-email 明确重确认当前认证邮箱：按同样的展示摘要与服务端 identity 检查，只更新确认快照、确认时间及 businessUpdatedAt，不改变昵称、角色或 profileCompletedAt。初始化阶段沿用候选邮箱/ROOT 的阶段限制；ready 后仅允许当前本人。后续登录若认证邮箱变化，账号页同时显示当前认证邮箱与已确认联系邮箱，直到用户主动重确认；业务授权始终依赖 SDK 身份、资料状态及角色，不依赖邮箱相等。
+6. 已完成资料时，账号页仅在当前认证邮箱与已确认联系邮箱不一致时显示可折叠的重确认入口；跳过时继续保留上次确认的地址。用户可通过 confirm-email 明确重确认当前认证邮箱：按同样的展示摘要与服务端 identity 检查，只更新确认快照、确认时间及 businessUpdatedAt，不改变昵称、角色或 profileCompletedAt。初始化阶段沿用候选邮箱/ROOT 的阶段限制；ready 后仅允许当前本人。后续登录若认证邮箱变化，账号页同时显示当前认证邮箱与已确认联系邮箱，直到用户主动重确认；业务授权始终依赖 SDK 身份、资料状态及角色，不依赖邮箱相等。
 7. `userAuth.ts` 输出当前业务安全投影，业务 `email` 来自 profileEmailSnapshot，业务 `createdAt` 来自 businessCreatedAt；账号页可额外显示当前认证邮箱。继续复用 `requireAuth`、Todo/Blog/ROOT 守卫及资源归属条件。SDK 安全会话里的 email 仍是认证邮箱，不代表业务确认快照或角色检查。
 
 ### 初始化与开放状态

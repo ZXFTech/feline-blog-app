@@ -26,12 +26,14 @@ export function ProfileSetupForm({
   email,
   emailDigest,
   action = "complete-profile",
+  showEmail = true,
   returnTo,
   submit,
 }: {
   email: string;
   emailDigest: string;
   action?: Payload["action"];
+  showEmail?: boolean;
   returnTo?: string;
   submit?: (payload: Payload) => Promise<{ returnTo: string }>;
 }) {
@@ -99,9 +101,11 @@ export function ProfileSetupForm({
   }
   return (
     <form onSubmit={onSubmit} aria-busy={pending} className="flex flex-col gap-4">
-      <p>
-        当前认证邮箱：<strong>{email}</strong>
-      </p>
+      {showEmail ? (
+        <p>
+          当前认证邮箱：<strong>{email}</strong>
+        </p>
+      ) : null}
       {action === "complete-profile" ? (
         <div>
           <label htmlFor={usernameId}>博客昵称</label>

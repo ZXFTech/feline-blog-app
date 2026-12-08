@@ -603,11 +603,16 @@ export const catalogEntries: readonly CatalogEntry[] = [
       description: "固定本地资料与按钮反馈，不调用认证服务或数据库。",
       useCases: ["登录反馈", "邮箱确认", "退出未确认"],
       importPath: "@/components/Auth/SdkAuth",
-      sourceFiles: ["Auth/SdkAuth.tsx", "Auth/ProfileSetupForm.tsx", "Auth/AuthFrame.tsx"],
+      sourceFiles: [
+        "Auth/SdkAuth.tsx",
+        "Auth/ProfileSetupForm.tsx",
+        "Auth/AuthFrame.tsx",
+        "Auth/ContactEmailConfirmation.tsx",
+      ],
       categoryId: "business",
       order: 80,
       keywords: ["账号", "认证", "SDK", "资料"],
-      capabilities: capability(["默认"], ["登录", "资料确认"], ["默认", "退出未确认"]),
+      capabilities: capability(["默认"], ["登录", "资料确认"], ["默认", "邮箱变化", "退出未确认"]),
     },
     () => import("@/app/album/_components/demos/SdkAuthDemo")
   ),

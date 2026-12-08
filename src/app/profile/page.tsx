@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { AuthFrame } from "@/components/Auth/AuthFrame";
+import { ContactEmailConfirmation } from "@/components/Auth/ContactEmailConfirmation";
 import { SdkControls } from "@/components/Auth/SdkAuth";
 import { ProfileSetupForm } from "@/components/Auth/ProfileSetupForm";
 import { getSdkIntegration } from "@/lib/auth/sdk/server";
@@ -48,6 +49,8 @@ export default async function Profile() {
   }
   const { config, principal, state } = data;
   const user = principal.user;
+  const authenticationEmail = principal.identity.profile.email;
+  const emailDigest = emailSnapshotDigest(authenticationEmail);
   return (
     <AuthFrame title="账号与安全" currentPage="/profile">
       <dl>
@@ -58,19 +61,20 @@ export default async function Profile() {
         <dt>已确认联系邮箱</dt>
         <dd>{user.email}</dd>
         <dt>当前认证邮箱</dt>
-        <dd>{principal.identity.profile.email}</dd>
+        <dd>{authenticationEmail}</dd>
         <dt>博客角色</dt>
         <dd>{user.role}</dd>
       </dl>
       {!isBusinessReady(state) ? <p role="status">业务正在维护，账号和资料仍可检查。</p> : null}
-      {user.email !== principal.identity.profile.email ? (
-        <p>认证邮箱已变化，确认后才会更新博客联系邮箱。</p>
-      ) : null}
-      <ProfileSetupForm
-        email={principal.identity.profile.email}
-        emailDigest={emailSnapshotDigest(principal.identity.profile.email)}
-        action="confirm-email"
-      />
+      <ContactEmailConfirmation contactEmail={user.email} authenticationEmail={authenticationEmail}>
+        <ProfileSetupForm
+          key={emailDigest}
+          email={authenticationEmail}
+          emailDigest={emailDigest}
+          action="confirm-email"
+          showEmail={false}
+        />
+      </ContactEmailConfirmation>
       <SdkControls config={config.publicConfig} mode="logout" />
     </AuthFrame>
   );

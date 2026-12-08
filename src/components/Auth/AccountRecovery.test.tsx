@@ -22,7 +22,8 @@ vi.mock("@/lib/auth/sdk/server", () => ({
 }));
 vi.mock("@/lib/auth/sdk/business", () => ({
   assertProfileStage: mocks.stage,
-  readInstallation: vi.fn(),
+  readInstallation: async () => ({ phase: "ready" }),
+  isBusinessReady: () => true,
   assertProfileAllowed: vi.fn(),
   SdkHostError: class extends Error {},
 }));
@@ -34,7 +35,9 @@ vi.mock("@/components/Auth/SdkAuth", () => ({
     mode === "logout" ? <button>退出当前平台</button> : null,
 }));
 vi.mock("@/components/Auth/ProfileSetupForm", () => ({
-  ProfileSetupForm: () => <form aria-label="完成博客资料" />,
+  ProfileSetupForm: ({ action }: { action?: "complete-profile" | "confirm-email" }) => (
+    <form aria-label={action === "confirm-email" ? "确认当前邮箱" : "完成博客资料"} />
+  ),
 }));
 import Setup from "@/app/auth/setup/page";
 import Profile from "@/app/profile/page";
@@ -60,6 +63,33 @@ beforeEach(() => {
   mocks.configuration.mockReturnValue({ manifest, publicConfig: describeIntegration(manifest) });
   mocks.principal.mockRejectedValue(Error("CENTER_UNAVAILABLE"));
 });
+
+it.each([
+  { authenticationEmail: "reader@example.test", showsConfirmation: false },
+  { authenticationEmail: "new-reader@example.test", showsConfirmation: true },
+])(
+  "renders reconfirmation only for a mismatching email ($showsConfirmation)",
+  async ({ authenticationEmail, showsConfirmation }) => {
+    mocks.principal.mockResolvedValue({
+      status: "authenticated",
+      user: { id: "reader", username: "Reader", email: "reader@example.test", role: "USER" },
+      identity: { profile: { email: authenticationEmail } },
+    });
+
+    const html = renderToStaticMarkup(await Profile());
+
+    expect(html).toContain(authenticationEmail);
+    expect(html).toContain("reader@example.test");
+    if (showsConfirmation) {
+      expect(html).toMatch(/<details[^>]*open=""/);
+      expect(html).toContain("重新确认联系邮箱");
+      expect(html).toContain('aria-label="确认当前邮箱"');
+    } else {
+      expect(html).not.toContain("重新确认联系邮箱");
+      expect(html).not.toContain('aria-label="确认当前邮箱"');
+    }
+  }
+);
 
 const pages = [
   { name: "setup", render: () => Setup({ searchParams: Promise.resolve({}) }) },

@@ -1,19 +1,35 @@
 "use client";
 
+import { useLinkStatus } from "next/link";
 import Icon from "@/components/Icon";
 import { Button } from "@/components/ui/button";
 import { NeuSurface } from "@/components/ui/neu-surface";
 import { InputField } from "@/components/ui/input-field";
+import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 import { StyledLink } from "@/components/ui/styled-link";
-import { useListSearch } from "@/hooks/use-list-search";
+import { SEARCH_DEBOUNCE_MS, useListSearch } from "@/hooks/use-list-search";
+import { cn } from "@/lib/utils";
 
-export function BlogListOperationBar({ canWrite = false }: { canWrite?: boolean }) {
-  const { params, content, setContent, pending, update } = useListSearch();
+export function BlogListOperationBar({
+  canWrite = false,
+  showsResults = false,
+}: {
+  canWrite?: boolean;
+  showsResults?: boolean;
+}) {
+  const { params, content, setContent, pending, update } = useListSearch({
+    delayMs: SEARCH_DEBOUNCE_MS,
+  });
   const orderAscending = params.get("orderBy") === "asc";
 
   return (
-    <div className="sticky inset-x-0 top-0 z-100 mb-4 flex flex-col gap-4 p-0" aria-busy={pending}>
-      <NeuSurface elevation="flat" className="flex flex-wrap items-center justify-between p-0">
+    <div className="sticky inset-x-0 top-0 z-100 mb-4 flex flex-col p-0">
+      <LoadingStatus>{pending ? "正在更新文章列表" : ""}</LoadingStatus>
+      <NeuSurface
+        elevation="flat"
+        className="flex flex-wrap items-center justify-between p-0"
+        aria-busy={pending || undefined}
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-2 p-0">
           <InputField
             className="min-w-0"
@@ -49,6 +65,37 @@ export function BlogListOperationBar({ canWrite = false }: { canWrite?: boolean 
           ) : null}
         </div>
       </NeuSurface>
+      {pending ? (
+        <div className="absolute inset-x-0 top-full flex h-4 items-center gap-2 text-xs leading-none text-muted-foreground">
+          <Skeleton className="h-2 w-8 shrink-0" />
+          {showsResults ? <span>以下为上一组条件的结果</span> : null}
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+function BlogPaginationHint() {
+  const { pending } = useLinkStatus();
+
+  return (
+    <>
+      <Skeleton
+        className={cn(
+          "pointer-events-none absolute bottom-0.5 left-1/2 h-1 w-3 -translate-x-1/2",
+          !pending && "invisible"
+        )}
+      />
+      <LoadingStatus>{pending ? "正在读取文章列表的目标页" : ""}</LoadingStatus>
+    </>
+  );
+}
+
+export function BlogPaginationLink({ href, children }: { href: string; children: string }) {
+  return (
+    <StyledLink href={href} aria-label={children} className="relative">
+      {children}
+      <BlogPaginationHint />
+    </StyledLink>
   );
 }

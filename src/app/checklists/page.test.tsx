@@ -19,6 +19,11 @@ vi.mock("@/components/Checklist/ChecklistListFilters", () => ({
   ChecklistListFilters: () => <div>清单筛选</div>,
 }));
 
+vi.mock("@/components/Checklist/ChecklistListSearch", () => ({
+  ChecklistListSearchProvider: ({ children }: { children: React.ReactNode }) => children,
+  ChecklistListResults: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 describe("ChecklistsPage empty states", () => {
   beforeEach(() => {
     mocks.getChecklists.mockResolvedValue({

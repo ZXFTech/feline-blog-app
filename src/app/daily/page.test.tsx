@@ -69,19 +69,36 @@ describe("daily training", () => {
   });
 
   it("lets a successful day remain usable when weekly history needs retry", async () => {
+    const { promise, resolve } = Promise.withResolvers<{ status: "success"; data: [] }>();
     actions.getDailyRangeStatus
       .mockResolvedValueOnce({ status: "temporary_failure", message: "本周记录暂时无法读取" })
-      .mockResolvedValueOnce({ status: "success", data: [] });
+      .mockReturnValueOnce(promise);
     const user = userEvent.setup();
     render(<Daily />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("本周记录暂时无法读取");
     await screen.findByText("所选日期暂无训练");
     expect(screen.getByRole("button", { name: "添加新训练" })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "重试读取本周记录" }));
+    const retry = screen.getByRole("button", { name: "重试读取本周记录" });
+    await user.click(retry);
 
     await waitFor(() => expect(actions.getDailyRangeStatus).toHaveBeenCalledTimes(2));
+    expect(retry).toHaveAttribute("aria-busy", "true");
+    expect(retry).toBeDisabled();
     expect(actions.getDailyStatus).toHaveBeenCalledOnce();
+    resolve({ status: "success", data: [] });
+    await waitFor(() => expect(retry).not.toBeInTheDocument());
+  });
+
+  it("keeps week navigation usable while day and week data are pending", () => {
+    actions.getDailyStatus.mockImplementation(() => new Promise(() => {}));
+    actions.getDailyRangeStatus.mockImplementation(() => new Promise(() => {}));
+    const { container } = render(<Daily />);
+
+    expect(screen.getByRole("button", { name: "上一周" })).toBeEnabled();
+    expect(screen.getByText("正在读取本周训练记录…")).toHaveClass("sr-only");
+    expect(screen.getByText("正在读取当天训练记录…")).toHaveClass("sr-only");
+    expect(container.querySelectorAll('[aria-busy="true"] [data-slot="skeleton"]')).toHaveLength(12);
   });
 
   it("does not offer the write form when the day read is forbidden", async () => {
@@ -92,4 +109,5 @@ describe("daily training", () => {
     expect(screen.getByRole("button", { name: "添加新训练" })).toBeDisabled();
     expect(actions.updateDailyStatus).not.toHaveBeenCalled();
   });
+
 });

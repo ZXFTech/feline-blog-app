@@ -76,7 +76,6 @@ export function ChecklistTrashView({
     if (!cursor || loading || restorePending.current) return;
     const restart = loadError?.restart;
     setLoading(true);
-    setLoadError(undefined);
     try {
       const result = await getChecklistTrash({ q: query, cursor: restart ? undefined : cursor });
       if (result.status !== "success") {
@@ -92,6 +91,7 @@ export function ChecklistTrashView({
           : [...new Map([...current, ...result.data.items].map((item) => [item.id, item])).values()]
       );
       setCursor(result.data.nextCursor);
+      setLoadError(undefined);
     } catch {
       setLoadError({ message: "暂时无法读取清单。", restart });
     } finally {
@@ -141,7 +141,7 @@ export function ChecklistTrashView({
                 disabled={loading || restoring !== null}
                 loading={restoring === item.id}
               >
-                {restoring === item.id ? "正在恢复…" : "恢复"}
+                恢复
               </Button>
             </NeuPanel>
           </li>
@@ -149,15 +149,13 @@ export function ChecklistTrashView({
       </ul>
       {cursor ? (
         <div className="flex flex-col gap-2">
-          {loadError ? (
+          {loadError && !loading ? (
             <p role="alert" className="text-sm text-destructive">
               {loadError.message}
             </p>
           ) : null}
-          <Button onClick={loadMore} disabled={loading || restoring !== null}>
-            {loading
-              ? "正在加载…"
-              : loadError?.restart
+          <Button onClick={loadMore} disabled={restoring !== null} loading={loading}>
+            {loadError?.restart
                 ? "重新加载"
                 : loadError
                   ? "重试加载"

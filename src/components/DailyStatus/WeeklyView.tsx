@@ -6,8 +6,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { neuSurface } from "@/components/ui/neu-surface";
 import type { DailyData, WorkoutData } from "@/app/daily/page";
 import { cn } from "@/lib/utils";
+import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 
 interface WeeklyViewProps {
+  loading?: boolean;
   weeklyStatus: DailyData[];
   selectedDate: Date;
   onWeekChanged: (startDate: Date) => void;
@@ -32,7 +34,12 @@ export function getStartOfWeek(date: Date): Date {
   return start;
 }
 
-export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: WeeklyViewProps) {
+export function WeeklyView({
+  loading = false,
+  weeklyStatus,
+  selectedDate,
+  onWeekChanged,
+}: WeeklyViewProps) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -42,13 +49,11 @@ export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: Weekly
     setWeekStart(getStartOfWeek(selectedDate));
   }, [selectedDate]);
 
-  const [weeklySummary, setWeeklySummary] = useState<DaySummary[]>([]);
-
   const selectedDateStr = useMemo(() => {
     return selectedDate.toISOString().split("T")[0];
   }, [selectedDate]);
 
-  useEffect(() => {
+  const weeklySummary = useMemo(() => {
     const summary: DaySummary[] = [];
     for (let i = 0; i < 7; i++) {
       const currentDate = offsetDate(weekStart, i);
@@ -88,7 +93,7 @@ export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: Weekly
       }
     }
 
-    setWeeklySummary(summary);
+    return summary;
   }, [weekStart, weeklyStatus]);
 
   const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -146,6 +151,7 @@ export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: Weekly
         </Button>
       </div>
       <div className="space-y-3">
+        <LoadingStatus>{loading ? "正在读取本周训练记录…" : ""}</LoadingStatus>
         <div className="grid min-w-0 grid-cols-7 gap-1">
           {weeklySummary.map((day, index) => (
             <button
@@ -170,22 +176,25 @@ export function WeeklyView({ weeklyStatus, selectedDate, onWeekChanged }: Weekly
                 <span className="text-xs font-medium">{new Date(day.date).getUTCDate()}</span>
               </div>
 
-              <div className="flex flex-wrap gap-1 grow items-center content-start">
-                {day.activities?.map((w, i) => {
-                  return (
+              <div
+                className="flex flex-wrap gap-1 grow items-center content-start"
+                aria-busy={loading || undefined}
+              >
+                {loading ? (
+                  <Skeleton className="h-1 w-2/3" />
+                ) : (
+                  day.activities?.map((w, i) => (
                     <div key={w.name + w.sets.toString()} className="flex flex-wrap gap-1">
-                      {w.sets.map((s, j) => {
-                        return (
-                          <div
-                            key={w.name + "_" + i + "_" + j}
-                            style={{ width: s.duration * 0.5 + "px" }}
-                            className="bg-red-500 h-1 rounded-full item-shrink-0"
-                          ></div>
-                        );
-                      })}
+                      {w.sets.map((s, j) => (
+                        <div
+                          key={w.name + "_" + i + "_" + j}
+                          style={{ width: s.duration * 0.5 + "px" }}
+                          className="bg-red-500 h-1 rounded-full item-shrink-0"
+                        />
+                      ))}
                     </div>
-                  );
-                })}
+                  ))
+                )}
               </div>
             </button>
           ))}

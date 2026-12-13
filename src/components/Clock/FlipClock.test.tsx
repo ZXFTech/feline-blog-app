@@ -34,6 +34,15 @@ describe("homepage clock hydration", () => {
     expect(renderToString(<FlipClock />)).toBe(server);
   });
 
+  it("reserves the date and clock faces before parsing the local time", () => {
+    const element = document.createElement("div");
+    element.innerHTML = renderToString(<FlipClock />);
+
+    expect(element.querySelector("[role=status]")).toHaveClass("sr-only");
+    expect(element.querySelectorAll(".flip-clock [data-slot=skeleton]")).toHaveLength(10);
+    expect(element.querySelector("time")).not.toBeInTheDocument();
+  });
+
   it("hydrates delayed server HTML without recovering from a text mismatch", async () => {
     vi.setSystemTime(new Date("2026-10-18T23:59:59.900Z"));
     const element = document.createElement("div");

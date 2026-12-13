@@ -31,7 +31,6 @@ describe("ThemeProvider", () => {
 
   it("restores the persisted theme in both the document and switcher state", async () => {
     localStorage.setItem("donmiss-theme", "warm");
-    document.documentElement.setAttribute("data-theme-preset", "warm");
 
     render(
       <ThemeProvider>

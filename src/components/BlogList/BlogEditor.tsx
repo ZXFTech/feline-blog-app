@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { getAllTags } from "@/db/tagAction";
 import type { ActionResult } from "@/lib/server/actionResult";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { StyledLink } from "@/components/ui/styled-link";
 
 const adapter: DraftAdapter = {
@@ -74,15 +75,10 @@ export default function BlogEditor({
       optionTags={tagOptions.status === "success" ? tagOptions.data : noOptions}
       tagOptionsNotice={
         <>
-          {tagReceipt ? (
-            <p className="sr-only" role="status">
-              {tagReceipt}
-            </p>
-          ) : null}
+          <LoadingStatus>{readingTags ? "正在读取已有标签" : tagReceipt}</LoadingStatus>
           {tagOptions.status !== "success" ? (
             <div
               className="flex flex-wrap items-center gap-[var(--spacing-panel-gap-default)] p-0"
-              aria-busy={readingTags}
             >
               <p role="alert">暂时无法读取已有标签，当前编辑内容已保留。</p>
               {tagOptions.status === "unauthenticated" ? (
@@ -91,11 +87,11 @@ export default function BlogEditor({
                 </StyledLink>
               ) : null}
               <Button
-                disabled={readingTags}
+                loading={readingTags}
                 focusableWhenDisabled
                 onClick={() => void reloadTags()}
               >
-                {readingTags ? "正在读取标签…" : "重新读取已有标签"}
+                重新读取已有标签
               </Button>
             </div>
           ) : null}

@@ -167,6 +167,7 @@ export interface ChecklistCardProps {
   onOpenDetail?: (checklist: Checklist) => void;
   onEdit?: (checklist: Checklist) => void;
   onDelete?: (checklist: Checklist) => void;
+  deleteDisabled?: boolean;
   serverNow?: number;
 }
 
@@ -177,6 +178,7 @@ export function ChecklistCard({
   onOpenDetail,
   onEdit,
   onDelete,
+  deleteDisabled = false,
   serverNow,
 }: ChecklistCardProps) {
   const { done, total } = getProgress(checklist);
@@ -287,6 +289,7 @@ export function ChecklistCard({
             size="icon"
             variant="danger"
             aria-label="删除清单"
+            disabled={deleteDisabled}
             onClick={(e) => {
               e.stopPropagation();
               onDelete?.(checklist);

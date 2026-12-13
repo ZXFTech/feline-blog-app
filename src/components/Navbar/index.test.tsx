@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import Navbar from ".";
+import Navbar, { PendingNavbar } from ".";
 
 const auth = vi.hoisted(() => ({ user: null as { role: string } | null, authUnavailable: false }));
 
@@ -63,5 +63,15 @@ describe("Navbar", () => {
     auth.user = null;
     rerender(<Navbar routeList={routeList} />);
     expect(screen.queryByRole("link", { name: "TODO" })).not.toBeInTheDocument();
+  });
+
+  it("keeps public navigation available during identity verification", () => {
+    render(<PendingNavbar routeList={["home", "blog", "todo", "checklists"]} />);
+
+    expect(screen.getByRole("navigation", { name: "主导航" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "BLOG" })).toHaveAttribute("href", "/blog");
+    expect(screen.queryByRole("link", { name: "清单" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("user-menu-prefetch")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("pomodoro-prefetch")).not.toBeInTheDocument();
   });
 });

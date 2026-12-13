@@ -2,6 +2,8 @@
 
 import FlipDigit from "./FlipDigit";
 import { useClock } from "@/hooks/useClock";
+import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
+import { FlipTimeSkeleton } from "./FlipTimeSkeleton";
 
 function pad(n: number) {
   return String(n).padStart(2, "0");
@@ -22,8 +24,18 @@ export default function FlipClock() {
 
   if (!time)
     return (
-      <div className="text-foreground" role="status">
-        正在加载时钟…
+      <div className="text-foreground">
+        <LoadingStatus>正在加载时钟…</LoadingStatus>
+        <div aria-busy="true">
+          <div
+            className="flip-clock year-part min-h-[var(--flip-clock-face-size,50px)]"
+            aria-hidden="true"
+          >
+            <Skeleton className="h-[0.7em] w-[9ch]" />
+            <Skeleton className="ml-2 h-[0.7em] w-[4ch]" />
+          </div>
+          <FlipTimeSkeleton pairs={3} />
+        </div>
       </div>
     );
 

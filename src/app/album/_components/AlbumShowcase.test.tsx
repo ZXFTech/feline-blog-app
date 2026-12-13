@@ -68,7 +68,7 @@ describe("AlbumShowcase", () => {
     navigation.searchParams = new URLSearchParams("component=not-real");
     const { unmount } = render(<AlbumShowcase />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("未找到 “not-real”");
+    expect(screen.getByText(/未找到 “not-real”/)).toHaveAttribute("role", "status");
     expect(screen.getByRole("heading", { name: "按钮与链接操作" })).toBeInTheDocument();
 
     unmount();
@@ -136,6 +136,10 @@ describe("AlbumShowcase", () => {
     };
     const entries = [firstEntry, secondEntry];
     const { rerender } = render(<AlbumShowcase entries={entries} />);
+    expect(screen.getByText("正在读取组件演示…")).toHaveClass("sr-only");
+    expect(
+      screen.getByRole("main").querySelector('[aria-busy="true"] [data-slot="skeleton"]')
+    ).toHaveAttribute("aria-hidden", "true");
 
     navigation.searchParams = new URLSearchParams("component=second-demo");
     rerender(<AlbumShowcase entries={entries} />);
@@ -143,6 +147,7 @@ describe("AlbumShowcase", () => {
       secondLoad.resolve({ default: () => <p>新的演示内容</p> });
     });
     expect(await screen.findByText("新的演示内容")).toBeVisible();
+    expect(screen.queryByText("正在读取组件演示…")).not.toBeInTheDocument();
 
     await act(async () => {
       firstLoad.resolve({ default: () => <p>迟到的旧演示</p> });

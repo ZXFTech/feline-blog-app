@@ -8,6 +8,8 @@ import { TagTodo } from "@/types/todo";
 import { deleteTodo, updateTodo } from "@/db/todoAction";
 import { useRouter } from "next/navigation";
 import { useSoundManager } from "@/hooks/useSoundManager";
+import { SEARCH_DEBOUNCE_MS, useListSearch } from "@/hooks/use-list-search";
+import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 import { NeuPanel } from "@/components/ui/neu-panel";
 
 interface Props {
@@ -17,6 +19,9 @@ interface Props {
 
 function TodoList({ todoList, filtered }: Props) {
   const router = useRouter();
+  const search = useListSearch({ delayMs: SEARCH_DEBOUNCE_MS });
+  const dateKeys = Object.keys(todoList);
+  const hasResults = dateKeys.length > 0;
 
   const { unlock, play } = useSoundManager([
     {
@@ -76,21 +81,31 @@ function TodoList({ todoList, filtered }: Props) {
 
   return (
     <>
-      <TodoOperationBar setPanelVisible={setPanelVisible} />
-      <div className="flex flex-col item-start gap-4 mb-3 w-full px-2">
-        {Object.keys(todoList).length === 0 ? (
+      <TodoOperationBar setPanelVisible={setPanelVisible} search={search} />
+      <LoadingStatus>{search.pending ? "正在更新待办结果…" : ""}</LoadingStatus>
+      <div
+        aria-busy={search.pending || undefined}
+        className="relative mb-3 flex w-full flex-col gap-4 px-2"
+      >
+        {search.pending ? (
+          <Skeleton className="pointer-events-none absolute -top-1 left-2 h-1 w-12" />
+        ) : null}
+        {search.pending && hasResults ? (
+          <p className="text-sm text-muted-foreground">以下为上一组条件的待办。</p>
+        ) : null}
+        {!hasResults && !search.pending ? (
           <NeuPanel>
             <p>{filtered ? "没有符合条件的待办。可以调整搜索词或状态筛选。" : "还没有待办。"}</p>
           </NeuPanel>
         ) : null}
-        {Object.keys(todoList).map((key) => {
+        {dateKeys.map((key) => {
           return (
             <TodoDatePart
               key={key}
               dateKey={key}
               todoList={todoList[key]}
               handleClick={updateTodoById}
-              handleDelete={deleteTodoById}
+              handleDelete={search.pending ? undefined : deleteTodoById}
               handleUpdate={editTodo}
             />
           );

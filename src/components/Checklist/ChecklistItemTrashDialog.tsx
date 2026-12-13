@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChecklistTrashRowsLoading } from "@/components/Checklist/ChecklistTrashRowsLoading";
 import { toast } from "@/components/ProMessage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { NeuPanel } from "@/components/ui/neu-panel";
 import { getChecklistItemTrash, restoreChecklistItem } from "@/db/checklistAction";
 import type { ChecklistItemTrashItem } from "@/types/checklist";
@@ -23,64 +25,93 @@ export function ChecklistItemTrashDialog({
 }: ChecklistItemTrashDialogProps) {
   const [items, setItems] = useState<ChecklistItemTrashItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<"initial" | "more" | null>("initial");
   const [error, setError] = useState("");
+  const generation = useRef(0);
+  const restorePending = useRef(false);
+  const [restoring, setRestoring] = useState<string | null>(null);
 
-  const load = async () => {
-    setLoading(true);
+  const load = useCallback(async () => {
+    const request = ++generation.current;
+    setLoading("initial");
     setError("");
-    const result = await getChecklistItemTrash(checklistId);
-    if (result.status === "success") {
-      setItems(result.data.items);
-      setCursor(result.data.nextCursor);
-    } else setError(result.message);
-    setLoading(false);
-  };
+    setItems([]);
+    setCursor(null);
+    try {
+      const result = await getChecklistItemTrash(checklistId);
+      if (generation.current !== request) return;
+      if (result.status === "success") {
+        setItems(result.data.items);
+        setCursor(result.data.nextCursor);
+      } else setError(result.message);
+    } catch {
+      if (generation.current === request) setError("暂时无法读取已删除项目。");
+    } finally {
+      if (generation.current === request) setLoading(null);
+    }
+  }, [checklistId]);
 
   const loadMore = async () => {
-    if (!cursor || loading) return;
-    setLoading(true);
-    const result = await getChecklistItemTrash(checklistId, { cursor });
-    if (result.status === "success") {
-      setItems((current) => [
-        ...new Map([...current, ...result.data.items].map((item) => [item.id, item])).values(),
-      ]);
-      setCursor(result.data.nextCursor);
-    } else setError(result.message);
-    setLoading(false);
+    if (!cursor || loading || restorePending.current) return;
+    const request = ++generation.current;
+    setLoading("more");
+    setError("");
+    try {
+      const result = await getChecklistItemTrash(checklistId, { cursor });
+      if (generation.current !== request) return;
+      if (result.status === "success") {
+        setItems((current) => [
+          ...new Map([...current, ...result.data.items].map((item) => [item.id, item])).values(),
+        ]);
+        setCursor(result.data.nextCursor);
+      } else setError(result.message);
+    } catch {
+      if (generation.current === request) setError("暂时无法读取已删除项目。");
+    } finally {
+      if (generation.current === request) setLoading(null);
+    }
   };
 
   useEffect(() => {
-    if (open) void load();
-    // Opening the dialog defines a new owner scoped query generation.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, checklistId]);
+    if (!open) {
+      setLoading("initial");
+      return;
+    }
+    void load();
+    return () => {
+      generation.current += 1;
+    };
+  }, [open, load]);
 
   const restore = async (item: ChecklistItemTrashItem) => {
-    let result: Awaited<ReturnType<typeof restoreChecklistItem>>;
+    if (loading || restorePending.current) return;
+    restorePending.current = true;
+    setRestoring(item.id);
     try {
-      result = await restoreChecklistItem({
+      const result = await restoreChecklistItem({
         checklistId,
         itemId: item.id,
         itemRevision: item.revision,
         parentRevision: item.parentRevision,
       });
+      if (result.status !== "success") {
+        toast.error(result.message);
+        return;
+      }
+      setItems((current) =>
+        current
+          .filter((candidate) => candidate.id !== item.id)
+          .map((candidate) => ({ ...candidate, parentRevision: result.data.parentRevision }))
+      );
+      toast.success("清单项目已恢复");
+      onRestored();
     } catch {
       await load();
       toast.error("恢复结果未知，已重新读取已删除项目");
-      return;
+    } finally {
+      restorePending.current = false;
+      setRestoring(null);
     }
-    if (result.status !== "success") {
-      toast.error(result.message);
-      return;
-    }
-    setItems((current) =>
-      current
-        .filter((candidate) => candidate.id !== item.id)
-        .map((candidate) => ({ ...candidate, parentRevision: result.data.parentRevision }))
-    );
-    toast.success("清单项目已恢复");
-    onRestored();
   };
 
   return (
@@ -97,12 +128,13 @@ export function ChecklistItemTrashDialog({
           data-testid="checklist-trash-scroll"
           className="no-scrollbar min-h-0 overflow-y-auto p-[var(--spacing-panel-inset-default)]"
         >
-          {loading ? (
-            <p role="status" className="py-6 text-sm text-muted-foreground">
-              正在读取已删除项目…
-            </p>
+          <LoadingStatus>{loading === "initial" ? "正在读取已删除项目…" : ""}</LoadingStatus>
+          {loading === "initial" ? (
+            <div aria-busy="true">
+              <ChecklistTrashRowsLoading />
+            </div>
           ) : null}
-          {error ? (
+          {loading !== "initial" && error ? (
             <div role="alert" className="flex items-center gap-3 py-4 text-sm text-destructive">
               <span>{error}</span>
               <Button size="sm" onClick={load}>
@@ -113,7 +145,7 @@ export function ChecklistItemTrashDialog({
           {!loading && !error && items.length === 0 ? (
             <p className="py-6 text-sm text-muted-foreground">这份清单没有可恢复的项目。</p>
           ) : null}
-          {!loading && !error && items.length > 0 ? (
+          {loading !== "initial" && items.length > 0 ? (
             <ul className="flex flex-col gap-3">
               {items.map((item) => (
                 <li key={item.id}>
@@ -130,15 +162,21 @@ export function ChecklistItemTrashDialog({
                         删除于 {new Date(item.deletedAt).toLocaleString()}
                       </p>
                     </div>
-                    <Button onClick={() => restore(item)}>恢复</Button>
+                    <Button
+                      onClick={() => restore(item)}
+                      disabled={loading !== null || restoring !== null}
+                      loading={restoring === item.id}
+                    >
+                      恢复
+                    </Button>
                   </NeuPanel>
                 </li>
               ))}
             </ul>
           ) : null}
-          {!error && cursor ? (
-            <Button onClick={loadMore} disabled={loading}>
-              {loading ? "正在加载…" : "加载更多"}
+          {!error && cursor && loading !== "initial" ? (
+            <Button onClick={loadMore} disabled={restoring !== null} loading={loading === "more"}>
+              加载更多
             </Button>
           ) : null}
         </div>

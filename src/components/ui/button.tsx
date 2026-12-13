@@ -48,26 +48,48 @@ function Button({
   variant = "default",
   size = "md",
   loading = false,
+  reserveLoadingIcon = false,
   materialIcon,
   materialIconAfter,
   disabled,
+  "aria-busy": ariaBusy,
   children,
   ...props
 }: ButtonPrimitive.Props &
   VariantProps<typeof buttonVariants> & {
     loading?: boolean;
+    reserveLoadingIcon?: boolean;
     materialIcon?: IconType;
     materialIconAfter?: IconType;
   }) {
+  const leadingIcon = loading ? (
+    <Loader2Icon aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+  ) : materialIcon ? (
+    <Icon icon={materialIcon} />
+  ) : null;
+
   return (
     <ButtonControl
       data-slot="button"
       disabled={disabled || loading}
+      aria-busy={loading || ariaBusy}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     >
-      {loading && <Loader2Icon className="animate-spin" />}
-      {!loading && materialIcon ? <Icon icon={materialIcon} /> : null}
+      {reserveLoadingIcon ? (
+        <span
+          aria-hidden="true"
+          data-slot="button-loading-icon"
+          className={cn(
+            "inline-grid shrink-0 place-items-center",
+            materialIcon ? "size-4" : "size-[1em]"
+          )}
+        >
+          {leadingIcon}
+        </span>
+      ) : (
+        leadingIcon
+      )}
       {children}
       {materialIconAfter ? <Icon icon={materialIconAfter} /> : null}
     </ButtonControl>

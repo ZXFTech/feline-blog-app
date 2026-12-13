@@ -12,7 +12,8 @@ describe("ButtonDemo", () => {
     expect(
       screen.getByRole("heading", { name: "2. 按钮组与链接 ButtonGroup / StyledLink" })
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "加载中" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "保存" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "保存" })).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("link", { name: "链接形态" })).toHaveAttribute(
       "href",
       "/album?component=button"

@@ -44,7 +44,7 @@ export default function ButtonDemo({ compact = false }: DemoProps) {
             </Button>
           ))}
           <Button disabled>禁用</Button>
-          <Button loading>加载中</Button>
+          <Button loading>保存</Button>
         </DemoSection>
         <DemoSection nested title="尺寸与图标（primary）">
           {sizes.map((size) => (

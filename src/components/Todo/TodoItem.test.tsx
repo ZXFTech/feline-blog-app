@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import TodoItem from "./TodoItem";
 
@@ -56,5 +56,42 @@ describe("TodoItem", () => {
     expect(onTodoClick).toHaveBeenCalledWith(todo);
     expect(onTodoUpdate).toHaveBeenCalledWith(todo);
     expect(onTodoDelete).toHaveBeenCalledWith(7);
+  });
+
+  it("blocks deletion while the row's delete action is unavailable", () => {
+    const onTodoDelete = vi.fn();
+    const { rerender } = render(<TodoItem todo={todo} onTodoDelete={onTodoDelete} />);
+    const deleteButton = screen.getByRole("button", { name: "删除待办：整理 Todo 列表" });
+
+    rerender(<TodoItem todo={todo} />);
+
+    expect(deleteButton).toBeDisabled();
+    fireEvent.click(deleteButton);
+    expect(onTodoDelete).not.toHaveBeenCalled();
+
+    rerender(<TodoItem todo={todo} onTodoDelete={onTodoDelete} />);
+
+    expect(deleteButton).toBeEnabled();
+    fireEvent.click(deleteButton);
+    expect(onTodoDelete).toHaveBeenCalledWith(7);
+  });
+
+  it("keeps the action name and prevents repeated completion while saving", async () => {
+    let resolveUpdate!: () => void;
+    const onTodoClick = vi.fn().mockReturnValue(
+      new Promise<void>((resolve) => {
+        resolveUpdate = resolve;
+      })
+    );
+    render(<TodoItem todo={todo} onTodoClick={onTodoClick} />);
+    const action = screen.getByRole("button", { name: "标记完成：整理 Todo 列表" });
+
+    fireEvent.click(action);
+    expect(action).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(action);
+    expect(onTodoClick).toHaveBeenCalledOnce();
+
+    await act(async () => resolveUpdate());
+    expect(action).not.toHaveAttribute("aria-busy", "true");
   });
 });

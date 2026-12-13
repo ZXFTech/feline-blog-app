@@ -46,8 +46,15 @@ describe("PomodoroHistoryPanel", () => {
   it("AC-7 keeps loading and records available at the same time", () => {
     render(<PomodoroHistoryPanel {...baseProps} loading />);
 
-    expect(screen.getByText("正在读取这一天的历史记录…")).toBeVisible();
+    expect(screen.getByText("正在读取这一天的历史记录…")).toHaveClass("sr-only");
     expect(screen.getByRole("list", { name: "番茄钟历史" })).toBeVisible();
+  });
+
+  it("uses static placeholders for an uncached day without announcing an empty day", () => {
+    const { container } = render(<PomodoroHistoryPanel {...baseProps} records={[]} loading />);
+
+    expect(container.querySelector('[aria-busy="true"] [data-slot="skeleton"]')).not.toBeNull();
+    expect(screen.queryByText("这一天还没有番茄钟记录。")).not.toBeInTheDocument();
   });
 
   it("AC-7 exposes an error and the pause reason without hiding cached records", () => {

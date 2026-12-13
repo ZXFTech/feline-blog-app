@@ -34,4 +34,13 @@ describe("FeedbackDemo", () => {
     expect(screen.getByText("主题样例")).toBeVisible();
     expect(screen.queryByRole("radiogroup", { name: "Theme" })).not.toBeInTheDocument();
   });
+
+  it("announces the static list skeleton without visible loading copy", () => {
+    renderDemo();
+
+    const list = screen.getByRole("list", { name: "文章列表" });
+    expect(list).toHaveAttribute("aria-busy", "true");
+    expect(list.querySelector("[data-slot='skeleton']")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("正在读取文章…")).toHaveClass("sr-only");
+  });
 });

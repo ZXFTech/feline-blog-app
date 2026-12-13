@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useCtxAuth } from "@/providers/AuthProviders";
+import { useCtxAuth, type CtxUser } from "@/providers/AuthProviders";
 import Link from "next/link";
 import { IconNeonCat } from "../Icon/presetIcon";
 import { UserMenu } from "../Profile/UserMenu";
@@ -19,9 +19,27 @@ import PomodoroGlobalStatus from "../pomodoro/PomodoroGlobalStatus";
 import { usePathname } from "next/navigation";
 
 export default function Navbar({ routeList }: { routeList: string[] }) {
-  const pathname = usePathname();
   const { user, authUnavailable } = useCtxAuth();
-  const prefetch = pathname === "/album" ? false : undefined;
+  return <NavbarFrame routeList={routeList} user={user} authUnavailable={authUnavailable} />;
+}
+
+export function PendingNavbar({ routeList }: { routeList: string[] }) {
+  return <NavbarFrame routeList={routeList} user={null} authUnavailable pendingIdentity />;
+}
+
+function NavbarFrame({
+  routeList,
+  user,
+  authUnavailable,
+  pendingIdentity = false,
+}: {
+  routeList: string[];
+  user: CtxUser | null;
+  authUnavailable: boolean;
+  pendingIdentity?: boolean;
+}) {
+  const pathname = usePathname();
+  const prefetch = pendingIdentity || pathname === "/album" ? false : undefined;
   const routes = routeList
     .filter((route) => {
       if (route === "todo") return !authUnavailable && user?.role === "ROOT";
@@ -85,12 +103,16 @@ export default function Navbar({ routeList }: { routeList: string[] }) {
           ))}
         </ul>
         <div className="flex min-w-0 shrink-0 items-center gap-1 @min-[72rem]:gap-2 @min-[72rem]:px-2">
-          <PomodoroGlobalStatus
-            prefetch={prefetch}
-            className="@max-[72rem]:mr-0 @max-[72rem]:px-1"
-          />
+          {!pendingIdentity ? (
+            <PomodoroGlobalStatus
+              prefetch={prefetch}
+              className="@max-[72rem]:mr-0 @max-[72rem]:px-1"
+            />
+          ) : null}
           <ThemeSwitcher />
-          <UserMenu prefetch={prefetch} compact />
+          {!pendingIdentity ? (
+            <UserMenu prefetch={prefetch} compact />
+          ) : null}
         </div>
       </nav>
     </NeuPanel>

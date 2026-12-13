@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense, type ReactNode } from "react";
 import "material-symbols/outlined.css";
 import "./globals.css";
-import Navbar from "@/components/Navbar";
+import Navbar, { PendingNavbar } from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Head from "next/head";
 import { Toaster } from "@/components/ProMessage";
@@ -16,6 +17,8 @@ import { getSdkConfiguration } from "@/lib/auth/sdk/config";
 import { assertBusinessReady } from "@/lib/auth/sdk/business";
 import { redirect } from "next/navigation";
 import { validateReturnTo } from "@user-center/next-better-auth/public";
+import { AccountLoading } from "@/app/_components/AccountLoading";
+import { accountPageTitle } from "@/lib/auth/account-page-title";
 
 export const metadata: Metadata = {
   title: "neon cat",
@@ -24,12 +27,7 @@ export const metadata: Metadata = {
 
 const navigationRoutes = ["home", "blog", "album", "contact", "todo", "checklists"];
 
-export default async function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  const pathname = (await headers()).get("x-feline-pathname");
+async function renderSiteShell(pathname: string | null, children: ReactNode) {
   const account = pathname === "/album" ? null : await resolveAccountUser();
   const currentUser = account?.status === "success" ? account.data : null;
   let publicConfig = null;
@@ -75,6 +73,35 @@ export default async function RootLayout({
     : null;
 
   return (
+    <AuthProviders
+      initialUser={initialUser}
+      publicConfig={publicConfig}
+      initialUnavailable={initialUnavailable}
+    >
+      <PomodoroProvider>
+        <Navbar routeList={navigationRoutes} />
+        {businessReady ? (
+          children
+        ) : (
+          <main className="p-[var(--spacing-panel-inset-default)]">
+            <h1>业务维护中</h1>
+            <p role="status">暂时无法访问业务内容，请稍后重试。</p>
+            <a href="/profile">检查账号状态</a>
+          </main>
+        )}
+        <Footer />
+        <Toaster richColors visibleToasts={5} />
+      </PomodoroProvider>
+    </AuthProviders>
+  );
+}
+
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const pathname = (await headers()).get("x-feline-pathname");
+  const accountTitle = accountPageTitle(pathname);
+  const siteShell = renderSiteShell(pathname, children);
+
+  return (
     <html lang="zh-cn" {...themeAttributes(DEFAULT_THEME)} suppressHydrationWarning>
       <Head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -83,26 +110,21 @@ export default async function RootLayout({
         <BlogReadingNavigation />
         <ThemeScript />
         <ThemeProvider>
-          <AuthProviders
-            initialUser={initialUser}
-            publicConfig={publicConfig}
-            initialUnavailable={initialUnavailable}
-          >
-            <PomodoroProvider>
-              <Navbar routeList={navigationRoutes} />
-              {businessReady ? (
-                children
-              ) : (
-                <main className="p-[var(--spacing-panel-inset-default)]">
-                  <h1>业务维护中</h1>
-                  <p role="status">暂时无法访问业务内容，请稍后重试。</p>
-                  <a href="/profile">检查账号状态</a>
-                </main>
-              )}
-              <Footer />
-              <Toaster richColors visibleToasts={5} />
-            </PomodoroProvider>
-          </AuthProviders>
+          {pathname && accountTitle ? (
+            <Suspense
+              fallback={
+                <>
+                  <PendingNavbar routeList={navigationRoutes} />
+                  <AccountLoading pathname={pathname} message="正在核验身份…" />
+                  <Footer />
+                </>
+              }
+            >
+              {siteShell}
+            </Suspense>
+          ) : (
+            await siteShell
+          )}
         </ThemeProvider>
       </body>
     </html>

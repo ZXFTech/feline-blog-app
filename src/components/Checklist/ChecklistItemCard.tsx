@@ -5,7 +5,6 @@ import {
   Check,
   createLucideIcon,
   Info,
-  Loader2,
   Pencil,
   SquareCheckBig,
   Trash2,
@@ -13,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { NeuSurface } from "@/components/ui/neu-surface";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import type { ChecklistItem } from "@/lib/checklist";
 
 export type ChecklistItemCardSize = "lg" | "md" | "sm";
@@ -178,7 +178,7 @@ export function ChecklistItemCard({
           <Button
             ref={toggleButtonRef}
             type="button"
-            disabled={loading}
+            loading={loading}
             aria-pressed={selectionMode ? selected : item.done}
             aria-label={
               selectionMode
@@ -246,19 +246,7 @@ export function ChecklistItemCard({
           </Button>
         ) : null}
       </div>
-      {loading ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-1 bg-background/85 text-xs font-medium text-muted-foreground backdrop-blur-xs"
-        >
-          <Loader2
-            className="size-5 animate-spin text-primary motion-reduce:animate-none"
-            aria-hidden
-          />
-          <span>更新中</span>
-        </div>
-      ) : null}
+      {loading && !draftMode ? <LoadingStatus>更新中</LoadingStatus> : null}
     </NeuSurface>
   );
 }

@@ -17,12 +17,14 @@ import { NeuSurface } from "@/components/ui/neu-surface";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BlogMarkdown } from "@/components/Blog/BlogMarkdown";
 import { InputField } from "@/components/ui/input-field";
+import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 import TagEditor, { type TagData } from "@/components/TagEditor";
 import { cn } from "@/lib/utils";
 
 interface Props {
   handleSubmit: () => void;
   loading?: boolean;
+  submitPending?: boolean;
   blog: { title: string; content: string; tags?: TagData[] };
   onTitleChange: ChangeEventHandler<HTMLInputElement>;
   onContentChange: ChangeEventHandler<HTMLTextAreaElement>;
@@ -49,6 +51,7 @@ export default function MarkdownEditor({
   optionTags = [],
   tagOptionsNotice,
   loading = false,
+  submitPending = loading,
   status,
   children,
   composing = false,
@@ -130,8 +133,9 @@ export default function MarkdownEditor({
                   </Button>
                   <Button
                     variant="primary"
-                    loading={loading}
-                    disabled={composing}
+                    loading={submitPending}
+                    disabled={loading || composing}
+                    focusableWhenDisabled={submitPending && !composing}
                     onClick={handleSubmit}
                   >
                     提交
@@ -215,7 +219,18 @@ export default function MarkdownEditor({
             </DialogPrimitive.Popup>
           </DialogPrimitive.Portal>
         ) : (
-          <p role="status">正在准备编辑器…</p>
+          <>
+            <LoadingStatus>正在准备编辑器</LoadingStatus>
+            <div
+              aria-busy="true"
+              className="flex min-w-0 flex-col gap-[var(--spacing-panel-gap-default)] p-[var(--spacing-panel-inset-default)]"
+            >
+              <Skeleton className="h-8 w-28" />
+              <Skeleton className="h-10" />
+              <Skeleton className="h-8 max-w-72" />
+              <Skeleton className="h-64" />
+            </div>
+          </>
         )}
       </Dialog>
     </div>

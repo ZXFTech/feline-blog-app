@@ -246,7 +246,12 @@ test("原生离开提示保护保存中的正文，服务器确认后不再提�
     });
     await page.getByLabel("文章标题", { exact: true }).fill(marker);
     await page.getByLabel("Markdown 正文", { exact: true }).fill(raw);
-    await expect(page.getByRole("status").filter({ hasText: "正在保存草稿…" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "正在保存草稿…" })).toHaveClass(
+      "sr-only"
+    );
+    await expect(
+      page.locator('[aria-label="文章编辑器"] [aria-busy="true"] [data-slot="skeleton"]')
+    ).toBeVisible();
     const dialogPromise = page.waitForEvent("dialog");
     const attempt = page.evaluate(() => window.location.reload());
     const dialog = await dialogPromise;
@@ -278,8 +283,8 @@ test("匿名访问作者页面时不能取得私有编辑表单", async ({ brows
   try {
     const page = await anonymous.newPage();
     for (const route of ["/blog/new", "/blog/drafts", "/blog/edit/1"]) {
-      await page.goto(route);
-      await expect(page).toHaveURL(/\/login(?:\?|$)/);
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await page.waitForURL(/\/login(?:\?|$)/, { waitUntil: "domcontentloaded" });
       await expect(page.getByLabel("文章标题", { exact: true })).toHaveCount(0);
       await expect(page.getByLabel("Markdown 正文", { exact: true })).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "我的草稿", exact: true })).toHaveCount(0);

@@ -5,18 +5,11 @@ import { useRouter } from "next/navigation";
 import { Virtuoso, VirtuosoGrid } from "react-virtuoso";
 import { Trash2 } from "lucide-react";
 import { ChecklistCard } from "@/components/Checklist/ChecklistCard";
+import { ChecklistDeleteDialog } from "@/components/Checklist/ChecklistDeleteDialog";
+import { useChecklistListSearch } from "@/components/Checklist/ChecklistListSearch";
 import { toast } from "@/components/ProMessage";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 import {
   restoreChecklist,
   restoreChecklists,
@@ -48,6 +41,7 @@ function asCard(row: ChecklistListItem): Checklist {
 
 export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridProps) {
   const router = useRouter();
+  const { pending: filtering } = useChecklistListSearch();
   const rootRef = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   const [width, setWidth] = useState(0);
@@ -74,6 +68,7 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
     setItems(initial.items);
     setCursor(initial.nextCursor);
     setSelected(new Set());
+    setDeleteTargets([]);
     setLoadError("");
   }, [initial]);
 
@@ -97,7 +92,7 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
   const cards = useMemo(() => items.map(asCard), [items]);
 
   const loadMore = async () => {
-    if (!cursor || loading) return;
+    if (!cursor || loading || filtering) return;
     const ownGeneration = generation.current;
     setLoading(true);
     setLoadError("");
@@ -118,7 +113,9 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
       });
       setCursor(body.data.nextCursor);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "加载失败");
+      if (generation.current === ownGeneration) {
+        setLoadError(error instanceof Error ? error.message : "加载失败");
+      }
     } finally {
       setLoading(false);
     }
@@ -139,15 +136,13 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
   };
 
   const deleteConfirmed = async () => {
+    if (filtering) return;
     const targets = deleteTargets;
-    setDeleteTargets([]);
+    if (!targets.length) return "请重新选择要删除的清单。";
     try {
       if (targets.length === 1) {
         const result = await softDeleteChecklist(targets[0].id, targets[0].revision);
-        if (result.status !== "success") {
-          toast.error(result.message);
-          return;
-        }
+        if (result.status !== "success") return result.message;
         toast.success("清单已移入回收站", {
           duration: undoToast(result.data.undoVisibleUntil, result.data.serverNow),
           action: {
@@ -168,10 +163,7 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
         const result = await softDeleteChecklists(
           targets.map(({ id, revision }) => ({ id, revision }))
         );
-        if (result.status !== "success") {
-          toast.error(result.message);
-          return;
-        }
+        if (result.status !== "success") return result.message;
         toast.success(`已删除 ${targets.length} 份清单`, {
           duration: undoToast(result.data.undoVisibleUntil, result.data.serverNow),
           action: {
@@ -195,8 +187,8 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
       setBatchMode(false);
       router.refresh();
     } catch {
-      toast.error("删除结果未知，正在重新读取清单列表");
       router.refresh();
+      return "删除结果未知，正在重新读取清单列表，请核对后重试。";
     }
   };
 
@@ -220,6 +212,7 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
             size={size}
             onOpenDetail={() => open(row)}
             onEdit={() => router.push(`/checklists/${row.id}/edit`)}
+            deleteDisabled={filtering}
             onDelete={() => setDeleteTargets([row])}
             serverNow={new Date(initial.serverNow).getTime()}
           />
@@ -236,6 +229,7 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
             <Button
               variant="danger"
               size="sm"
+              disabled={filtering}
               onClick={() => setDeleteTargets(items.filter((item) => selected.has(item.id)))}
             >
               <Trash2 className="size-4" aria-hidden /> 删除 {selected.size} 项
@@ -289,11 +283,8 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
           />
         )}
       </div>
-      {loading ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          正在加载更多清单…
-        </p>
-      ) : null}
+      <LoadingStatus>{loading ? "正在加载更多清单…" : ""}</LoadingStatus>
+      {loading ? <Skeleton className="h-7 w-36 shrink-0" /> : null}
       {loadError ? (
         <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
           <span>{loadError}</span>
@@ -302,25 +293,15 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
           </Button>
         </div>
       ) : null}
-      <AlertDialog
+      <ChecklistDeleteDialog
         open={deleteTargets.length > 0}
-        onOpenChange={(open) => !open && setDeleteTargets([])}
+        title="确认删除清单"
+        confirmDisabled={filtering}
+        onClose={() => setDeleteTargets([])}
+        onConfirm={deleteConfirmed}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认删除清单</AlertDialogTitle>
-            <AlertDialogDescription>
-              将 {deleteTargets.length} 份清单移入回收站。你可以在三十天内恢复。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction variant="danger" onClick={deleteConfirmed}>
-              确认删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        将 {deleteTargets.length} 份清单移入回收站。你可以在三十天内恢复。
+      </ChecklistDeleteDialog>
     </div>
   );
 }

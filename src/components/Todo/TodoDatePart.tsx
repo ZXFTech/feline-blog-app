@@ -7,8 +7,8 @@ import TodoItem from "./TodoItem";
 interface Props {
   dateKey: string;
   todoList: TagTodo[];
-  handleClick: (todo: TagTodo) => void;
-  handleDelete: (todoId: number) => void;
+  handleClick: (todo: TagTodo) => void | Promise<void>;
+  handleDelete?: (todoId: number) => void;
   handleUpdate: (todo: TagTodo) => void;
 }
 

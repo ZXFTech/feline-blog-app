@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type ComponentT
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { AlbumDemoSkeleton } from "@/app/album/_components/AlbumLoading";
 import { DemoErrorBoundary } from "@/app/album/_components/DemoErrorBoundary";
 import {
   catalogCategories,
@@ -17,6 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { NeuPanel } from "@/components/ui/neu-panel";
 import { THEMES, themeAttributes } from "@/lib/design-theme";
 import { cn } from "@/lib/utils";
@@ -25,13 +27,12 @@ const DEFAULT_COMPONENT = "button";
 
 function DemoLoading() {
   return (
-    <NeuPanel
-      aria-live="polite"
-      className="min-h-36 animate-pulse motion-reduce:animate-none"
-      elevation="inset"
-    >
-      <span className="text-sm text-muted-foreground">正在加载演示模块…</span>
-    </NeuPanel>
+    <>
+      <LoadingStatus>正在读取组件演示…</LoadingStatus>
+      <div aria-busy="true">
+        <AlbumDemoSkeleton />
+      </div>
+    </>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 import { startTransition, useRef, useState } from "react";
-import { BlogDraftsView } from "@/components/BlogList/BlogDraftsView";
+import { BlogDraftsView, type DraftListPending } from "@/components/BlogList/BlogDraftsView";
 import { discardBlogDraft, getMyBlogDrafts } from "@/db/blogDraftAction";
 import type { ActionResult } from "@/lib/server/actionResult";
 import type { DraftListPage, DraftListRow } from "@/types/blog-draft";
@@ -10,7 +10,7 @@ export function BlogDrafts({ initial }: { initial: ActionResult<DraftListPage> }
   const [failure, setFailure] = useState(
     initial.status === "success" ? "" : "暂时无法读取草稿，请重试。"
   );
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<DraftListPending | null>(null);
   const inflight = useRef(false);
   async function reload(page: number) {
     const result = await getMyBlogDrafts(page);
@@ -22,10 +22,10 @@ export function BlogDrafts({ initial }: { initial: ActionResult<DraftListPage> }
     setFailure("");
     return true;
   }
-  async function run(operation: () => Promise<boolean>) {
+  async function run(activity: DraftListPending, operation: () => Promise<boolean>) {
     if (inflight.current) return false;
     inflight.current = true;
-    setBusy(true);
+    setPending(activity);
     try {
       return await operation();
     } catch {
@@ -33,11 +33,11 @@ export function BlogDrafts({ initial }: { initial: ActionResult<DraftListPage> }
       return false;
     } finally {
       inflight.current = false;
-      setBusy(false);
+      setPending(null);
     }
   }
   async function remove(row: DraftListRow) {
-    return run(async () => {
+    return run({ kind: "delete", draftId: row.id }, async () => {
       const result = await discardBlogDraft({ draftId: row.id, expectedRevision: row.revision });
       if (result.status !== "success") {
         setFailure(
@@ -47,17 +47,19 @@ export function BlogDrafts({ initial }: { initial: ActionResult<DraftListPage> }
         );
         return false;
       }
-      return reload(data?.page ?? 1);
+      const page = data?.page ?? 1;
+      setPending({ kind: "refresh", page });
+      return reload(page);
     });
   }
   return (
     <BlogDraftsView
       data={data}
       failure={failure}
-      busy={busy}
-      onPage={(page) =>
+      pending={pending}
+      onPage={(page, kind) =>
         startTransition(async () => {
-          await run(() => reload(page));
+          await run({ kind: kind ?? "page", page }, () => reload(page));
         })
       }
       onDelete={remove}

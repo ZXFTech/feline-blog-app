@@ -3,11 +3,23 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
-export function useListSearch() {
+export const SEARCH_DEBOUNCE_MS = 600;
+
+interface SearchOptions {
+  searchKey?: string;
+  delayMs?: number;
+  normalize?: (value: string) => string;
+}
+
+export function useListSearch({
+  searchKey = "content",
+  delayMs = 500,
+  normalize,
+}: SearchOptions = {}) {
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
-  const currentContent = params.get("content") ?? "";
+  const currentContent = params.get(searchKey) ?? "";
   const [typedContent, setContent] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const requestedQuery = useRef<string | null>(null);
@@ -35,9 +47,11 @@ export function useListSearch() {
 
   useEffect(() => {
     if (typedContent === null) return;
-    const timer = window.setTimeout(() => update({ content: typedContent }), 500);
+    const timer = window.setTimeout(() => {
+      update({ [searchKey]: normalize ? normalize(typedContent) : typedContent });
+    }, delayMs);
     return () => window.clearTimeout(timer);
-  }, [typedContent, update]);
+  }, [delayMs, normalize, searchKey, typedContent, update]);
 
   useEffect(() => {
     if (!pending) requestedQuery.current = null;

@@ -161,7 +161,7 @@ const pendingFamilies: ReadonlyArray<readonly [string, string, string, string, C
       "pomodoro",
       "番茄钟组件",
       "Pomodoro / Clock",
-      "pomodoro/index.tsx|pomodoro/ListItem.tsx|pomodoro/PomodoroGlobalStatus.tsx|pomodoro/PomodoroHistoryPanel.tsx|pomodoro/PomodoroList.tsx|pomodoro/PomodoroOperationPanel.tsx|pomodoro/PomodoroTimer.tsx|pomodoro/PomodoroTitleBridge.tsx|Clock/FlipClock.tsx|Clock/FlipDigit.tsx|Clock/FlipTimer.tsx|PomodoroCalendar/index.tsx",
+      "pomodoro/index.tsx|pomodoro/ListItem.tsx|pomodoro/PomodoroGlobalStatus.tsx|pomodoro/PomodoroHistoryPanel.tsx|pomodoro/PomodoroList.tsx|pomodoro/PomodoroLoading.tsx|pomodoro/PomodoroOperationPanel.tsx|pomodoro/PomodoroTimer.tsx|pomodoro/PomodoroTitleBridge.tsx|Clock/FlipClock.tsx|Clock/FlipDigit.tsx|Clock/FlipTimeSkeleton.tsx|Clock/FlipTimer.tsx|PomodoroCalendar/index.tsx",
       "business",
     ],
     [
@@ -381,17 +381,18 @@ export const catalogEntries: readonly CatalogEntry[] = [
       ...base,
       slug: "feedback-status",
       nameZh: "反馈与状态",
-      codeName: "Badge / Tag / ProgressBar / ProMessage / ThemeSwitcher",
-      description: "集中展示紧凑状态、进度反馈、全局消息和主题切换，避免相同组合样例重复出现。",
-      useCases: ["状态标记", "任务进度", "操作反馈", "主题设置"],
+      codeName: "Badge / Tag / ProgressBar / Skeleton / ProMessage / ThemeSwitcher",
+      description: "展示状态标记、任务进度、静态加载骨架、操作消息和主题切换。",
+      useCases: ["状态标记", "任务进度", "内容加载", "操作反馈", "主题设置"],
       importPath:
-        "@/components/ui/badge · @/components/Tag · @/components/ui/progress-bar · @/components/ProMessage · @/components/theme-switcher",
+        "@/components/ui/badge · @/components/Tag · @/components/ui/progress-bar · @/components/ui/skeleton · @/components/ProMessage · @/components/theme-switcher",
       sourceFiles: [
         "ui/badge.tsx",
         "Tag/index.tsx",
         "Tag/TagOperator.tsx",
         "Tag/TagShowCase.tsx",
         "ui/progress-bar.tsx",
+        "ui/skeleton.tsx",
         "ProMessage/index.tsx",
         "theme-switcher.tsx",
         "theme-provider.tsx",
@@ -402,18 +403,20 @@ export const catalogEntries: readonly CatalogEntry[] = [
         "badge",
         "tag",
         "progress",
+        "skeleton",
         "toast",
         "theme",
         "徽章",
         "标签",
         "进度",
+        "骨架",
         "消息",
         "主题",
       ],
       capabilities: capability(
         ["sm", "md", "lg"],
         ["default", "primary", "danger", "warning", "success", "light", "dark", "sugar", "warm"],
-        ["静态", "可选择", "可关闭", "带标签", "交互触发"]
+        ["静态", "可选择", "可关闭", "带标签", "加载骨架", "交互触发"]
       ),
     },
     () => import("@/app/album/_components/demos/FeedbackDemo")
@@ -497,9 +500,12 @@ export const catalogEntries: readonly CatalogEntry[] = [
         "Checklist/ChecklistItemEditDialog.tsx",
         "ui/kbd.tsx",
         "Checklist/ChecklistItemTrashDialog.tsx",
+        "Checklist/ChecklistDeleteDialog.tsx",
         "Checklist/ChecklistDetailView.tsx",
         "Checklist/ChecklistFormScreen.tsx",
         "Checklist/ChecklistListFilters.tsx",
+        "Checklist/ChecklistListSearch.tsx",
+        "Checklist/ChecklistTrashRowsLoading.tsx",
         "Checklist/ChecklistTrashView.tsx",
         "Checklist/ChecklistVirtualGrid.tsx",
       ],
@@ -629,6 +635,7 @@ export const catalogEntries: readonly CatalogEntry[] = [
 ];
 
 export const excludedComponentSources = [
+  "AppStatus.tsx", // Route-level layout for loading and error states.
   "Logo/svg/index.ts",
   "Media/soundManager.ts",
   "ProMessage/assets.tsx",

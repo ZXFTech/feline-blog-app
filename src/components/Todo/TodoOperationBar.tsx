@@ -4,7 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { Button } from "@/components/ui/button";
 import { NeuSurface } from "@/components/ui/neu-surface";
 import { InputField } from "@/components/ui/input-field";
-import { useListSearch } from "@/hooks/use-list-search";
+import type { useListSearch } from "@/hooks/use-list-search";
 import { PermissionAccess } from "../Auth/PermissionAccess";
 import Icon from "../Icon";
 
@@ -28,10 +28,12 @@ const TODO_STATUS_BUTTON_LIST = [
 
 export const TodoOperationBar = ({
   setPanelVisible,
+  search,
 }: {
   setPanelVisible: Dispatch<SetStateAction<boolean>>;
+  search: ReturnType<typeof useListSearch>;
 }) => {
-  const { params, content, setContent, pending, update } = useListSearch();
+  const { params, content, setContent, update } = search;
   const pOrderBy = params.get("orderBy") || "desc";
   const pTodoStatus = params.get("finished") || "";
 
@@ -44,10 +46,7 @@ export const TodoOperationBar = ({
   };
 
   return (
-    <div
-      aria-busy={pending}
-      className="flex flex-row flex-wrap items-center justify-between mb-2 sticky right-0 left-0 top-0 z-100 bg-background"
-    >
+    <div className="flex flex-row flex-wrap items-center justify-between mb-2 sticky right-0 left-0 top-0 z-100 bg-background">
       <div className="flex flex-row gap-2">
         <InputField
           aria-label="搜索待办"

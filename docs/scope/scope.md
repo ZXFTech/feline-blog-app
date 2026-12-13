@@ -46,6 +46,7 @@ _这些是帮助你保持开发顺序的建议，不是强制流程。你可以�
 | 33  | Blog 编辑预览与操作修复 | Blog P2 | in-progress |
 | 34  | User Center SDK 认证重建与单账号数据恢复 | Auth | in-progress |
 | 35  | 设计规范与主题格式对齐 | Maintenance | in-progress |
+| 36  | 全局加载与异步反馈统一 | Maintenance | in-progress |
 
 ## Current product
 
@@ -371,6 +372,15 @@ code in `src/app/globals.css`, `src/components/ui/`, `src/components/Checklist/`
 - [x] Verify it: [迁移前后等价验证](../specs/0020-design-theme-format-alignment.md#verification)
 - [x] Test it: Vitest 1176 项通过，Chromium 桌面与手机模拟、WebKit 手机重点回归通过。
       code in `design-system/guidelines/`, `src/design-system/feline/`, `src/themes/`, `src/lib/design-theme.ts`
+
+### 36. 全局加载与异步反馈统一 · in-progress
+
+统一首次进入页面，筛选、分页与手动刷新，加载更多与局部读取，保存、删除与会话核验，以及自动保存与后台同步的反馈。首批在博客与待办页面采用静态骨架。
+**Done when:** 全站按受影响的区域提供一致、可访问的加载反馈，保留仍可用的内容、输入和操作；等待、空结果、失败与恢复清晰可辨；已约定的登录跳转阶段与 10 秒恢复提示继续生效，四套主题和窄屏均通过验证。
+
+- [ ] Design it (spec): `/architect 全局加载与异步反馈统一`
+- [x] 博客与待办首批静态骨架和局部加载反馈。
+      code in `src/app/blog/`, `src/app/todo/`, `src/components/ui/skeleton.tsx`
 
 ## 认证升级：从零接入与单账号数据恢复
 

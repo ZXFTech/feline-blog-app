@@ -1,4 +1,6 @@
-import { renderToStaticMarkup } from "react-dom/server";
+// @vitest-environment node
+import { PassThrough } from "node:stream";
+import { renderToPipeableStream, renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -33,7 +35,10 @@ vi.mock("next/font/google", () => ({
 vi.mock("next/head", () => ({
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/components/Navbar", () => ({ default: () => null }));
+vi.mock("@/components/Navbar", () => ({
+  default: () => null,
+  PendingNavbar: () => <nav aria-label="主导航" />,
+}));
 vi.mock("@/components/Footer", () => ({ default: () => null }));
 vi.mock("@/components/ProMessage", () => ({ Toaster: () => null }));
 
@@ -111,6 +116,51 @@ describe("RootLayout authentication hydration", () => {
       expect.objectContaining({ initialUser: null }),
       undefined
     );
+  });
+
+  it("streams an account loading status before identity resolves", async () => {
+    mocks.pathname = "/profile";
+    let resolveIdentity!: (value: null) => void;
+    mocks.getCurrentUser.mockReturnValue(
+      new Promise<null>((resolve) => {
+        resolveIdentity = resolve;
+      })
+    );
+    const layout = await RootLayout({ children: <main>资料内容</main> });
+    const output = new PassThrough();
+    let markup = "";
+    let renderError: unknown;
+    output.setEncoding("utf8");
+    output.on("data", (chunk: string) => {
+      markup += chunk;
+    });
+    const complete = new Promise<void>((resolve) => {
+      output.once("end", resolve);
+      output.once("error", resolve);
+    });
+    const stream = renderToPipeableStream(layout, {
+      onShellReady() {
+        stream.pipe(output);
+      },
+      onError(error) {
+        renderError = error;
+        output.destroy(Error("RENDER_FAILED"));
+      },
+    });
+    try {
+      await vi.waitFor(() =>
+        expect(markup).toContain('<p class="sr-only" role="status" aria-atomic="true">正在核验身份…</p>')
+      );
+      expect(markup).toContain("账号与安全");
+      expect(markup).toContain('data-slot="skeleton"');
+      expect(markup).toContain('<nav aria-label="主导航">');
+      expect(markup).not.toContain("资料内容");
+    } finally {
+      resolveIdentity(null);
+      await complete;
+    }
+    expect(renderError).toBeUndefined();
+    expect(markup).toContain("资料内容");
   });
 
   it("places theme restoration before the application content", async () => {

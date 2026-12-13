@@ -697,7 +697,7 @@ export function ChecklistForm({
             取消
           </Button>
           <Button type="submit" size="md" variant="primary" loading={submitting}>
-            {submitting ? "提交中…" : "保存"}
+            保存
           </Button>
         </div>
       </div>

@@ -631,6 +631,7 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
         />
       ) : null}
       <ChecklistItemTrashDialog
+        key={detail.id}
         checklistId={detail.id}
         open={trashOpen}
         onOpenChange={setTrashOpen}

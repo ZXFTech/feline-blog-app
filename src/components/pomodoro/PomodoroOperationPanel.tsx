@@ -46,14 +46,7 @@ export default function PomodoroOperationPanel({
     hourCycle: "h23",
   });
   const retryDisabled = pendingCount === 0 || !isOnline || isSyncing;
-  const retryReason =
-    pendingCount === 0
-      ? "没有待同步记录"
-      : !isOnline
-        ? "离线时不能同步"
-        : isSyncing
-          ? "正在同步"
-          : null;
+  const retryReason = pendingCount === 0 ? "没有待同步记录" : !isOnline ? "离线时不能同步" : null;
 
   return (
     <div className="min-w-0 space-y-4">
@@ -69,13 +62,11 @@ export default function PomodoroOperationPanel({
       </div>
       <NeuSurface className="space-y-3 p-4" aria-label="番茄钟操作面板">
         <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={retryDisabled} onClick={onRetry}>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <RefreshCw aria-hidden="true" className="shrink-0" size={16} />
-              <span>立即同步</span>
-            </span>
+          <Button disabled={retryDisabled} loading={isSyncing} onClick={onRetry}>
+            {!isSyncing ? <RefreshCw aria-hidden="true" size={16} /> : null}
+            立即同步
           </Button>
-          {retryReason ? <span className="text-sm opacity-70">{retryReason}</span> : null}
+          {!isSyncing && retryReason ? <span className="text-sm opacity-70">{retryReason}</span> : null}
         </div>
         {conflicts.length > 0 ? (
           <section aria-labelledby="conflict-title" className="space-y-2">

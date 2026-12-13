@@ -11,6 +11,7 @@ import DailySummary from "@/components/DailyStatus/DailySummary";
 import WorkoutEditor, { type WorkoutItemData } from "@/components/DailyStatus/WorkoutEditor";
 import Content from "@/components/Content";
 import { NeuPanel } from "@/components/ui/neu-panel";
+import type { ActionFailure } from "@/lib/server/actionResult";
 
 export type WorkoutSetData = {
   reps?: number | null;
@@ -66,7 +67,18 @@ function dateKey(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-type ReadState<T> = { key: string; data: T } | { key: string; error: string };
+type ReadState<T> = { key: string; data: T } | { key: string; error: ActionFailure };
+
+function previousReadFailure(read: ReadState<unknown> | undefined, resourceKey: string) {
+  if (
+    read &&
+    "error" in read &&
+    read.error.status === "temporary_failure" &&
+    read.key.startsWith(`${resourceKey}:`)
+  ) {
+    return read.error;
+  }
+}
 
 function Daily() {
   const searchParams = useSearchParams();
@@ -96,6 +108,12 @@ function Daily() {
   const weeklyKey = `${weekStartKey}:${refreshCount}:${weekRetry}`;
   const currentDaily = daily?.key === dailyKey ? daily : undefined;
   const currentWeekly = weekly?.key === weeklyKey ? weekly : undefined;
+  const dailyError = currentDaily && "error" in currentDaily ? currentDaily.error : undefined;
+  const weeklyError = currentWeekly && "error" in currentWeekly ? currentWeekly.error : undefined;
+  const dailyRetry = !currentDaily && previousReadFailure(daily, selectedDateKey);
+  const weeklyRetry = !currentWeekly && previousReadFailure(weekly, weekStartKey);
+  const visibleDailyError = dailyError || dailyRetry;
+  const visibleWeeklyError = weeklyError || weeklyRetry;
 
   useEffect(() => {
     let active = true;
@@ -105,12 +123,17 @@ function Daily() {
         setDaily(
           result.status === "success"
             ? { key: dailyKey, data: result.data }
-            : { key: dailyKey, error: result.message }
+            : { key: dailyKey, error: result }
         );
       })
       .catch((error) => {
         logger.error("获取训练数据失败", error);
-        if (active) setDaily({ key: dailyKey, error: "暂时无法读取当天记录" });
+        if (active) {
+          setDaily({
+            key: dailyKey,
+            error: { status: "temporary_failure", message: "暂时无法读取当天记录" },
+          });
+        }
       });
     return () => {
       active = false;
@@ -125,12 +148,17 @@ function Daily() {
         setWeekly(
           result.status === "success"
             ? { key: weeklyKey, data: result.data }
-            : { key: weeklyKey, error: result.message }
+            : { key: weeklyKey, error: result }
         );
       })
       .catch((error) => {
         logger.error("获取周训练数据失败", error);
-        if (active) setWeekly({ key: weeklyKey, error: "暂时无法读取本周记录" });
+        if (active) {
+          setWeekly({
+            key: weeklyKey,
+            error: { status: "temporary_failure", message: "暂时无法读取本周记录" },
+          });
+        }
       });
     return () => {
       active = false;
@@ -181,7 +209,7 @@ function Daily() {
         <h1 className="sr-only">每日训练</h1>
         <div>
           <Button
-            disabled={!currentDaily || "error" in currentDaily}
+            disabled={!currentDaily || Boolean(dailyError)}
             onClick={() => {
               setSaveError("");
               setEditorDate(selectedDateKey);
@@ -191,25 +219,42 @@ function Daily() {
           </Button>
         </div>
         <WeeklyView
+          loading={!currentWeekly && !weeklyRetry}
           weeklyStatus={currentWeekly && "data" in currentWeekly ? currentWeekly.data : []}
           onWeekChanged={(start) => setBrowsedWeek({ fromDate: selectedDateKey, start })}
           selectedDate={selectedDate}
         />
-        {currentWeekly && "error" in currentWeekly ? (
+        {visibleWeeklyError ? (
           <NeuPanel>
-            <p role="alert">{currentWeekly.error}</p>
-            <Button className="self-start" onClick={() => setWeekRetry((count) => count + 1)}>
-              重试读取本周记录
-            </Button>
+            <p role="alert">{visibleWeeklyError.message}</p>
+            {visibleWeeklyError.status === "temporary_failure" ? (
+              <Button
+                className="self-start"
+                loading={Boolean(weeklyRetry)}
+                onClick={() => setWeekRetry((count) => count + 1)}
+              >
+                重试读取本周记录
+              </Button>
+            ) : null}
           </NeuPanel>
         ) : null}
-        {currentDaily && "error" in currentDaily ? (
+        {visibleDailyError ? (
           <NeuPanel>
-            <p role="alert">{currentDaily.error}</p>
-            <Button onClick={() => setRefreshCount((count) => count + 1)}>重试</Button>
+            <p role="alert">{visibleDailyError.message}</p>
+            {visibleDailyError.status === "temporary_failure" ? (
+              <Button
+                loading={Boolean(dailyRetry)}
+                onClick={() => setRefreshCount((count) => count + 1)}
+              >
+                重试
+              </Button>
+            ) : null}
           </NeuPanel>
         ) : (
-          <DailySummary dailyData={currentDaily?.data} loading={!currentDaily} />
+          <DailySummary
+            dailyData={currentDaily && "data" in currentDaily ? currentDaily.data : undefined}
+            loading={!currentDaily}
+          />
         )}
         {editorDate ? (
           <WorkoutEditor

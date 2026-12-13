@@ -40,11 +40,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const transitionTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    const restored = THEMES.find((candidate) => candidate === stored);
-    // noli-button restores the visible selector state after the pre-hydration ThemeScript applies it.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (restored) setThemeState(restored);
+    try {
+      const stored = localStorage.getItem(THEME_STORAGE_KEY);
+      const restored = THEMES.find((candidate) => candidate === stored);
+      if (restored) {
+        applyTheme(restored);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setThemeState(restored);
+      }
+    } catch {
+      // The default theme is already present when the browser blocks storage access.
+    }
   }, []);
 
   useEffect(

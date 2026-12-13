@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Icon from "@/components/Icon";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 import { StyledLink } from "@/components/ui/styled-link";
 import { getAdjacentBlogs } from "@/db/blogAction";
 
@@ -30,19 +31,29 @@ export default function AdjacentBlogs({ id }: { id: number }) {
     };
   }, [id, attempt]);
 
-  if (current === undefined) {
-    return (
-      <p role="status" className="mt-2">
-        正在读取相邻文章…
-      </p>
-    );
-  }
+  const retrying = current === undefined && loaded?.id === id && loaded.attempt !== attempt;
 
   if (current?.status !== "success") {
     return (
       <div className="mt-2 flex flex-wrap items-center gap-2 p-0">
-        <p role="alert">暂时无法读取相邻文章。</p>
-        <Button onClick={() => setAttempt((previous) => previous + 1)}>重新读取相邻文章</Button>
+        <LoadingStatus>{current === undefined ? "正在读取相邻文章" : ""}</LoadingStatus>
+        {current === undefined && !retrying ? (
+          <div aria-busy="true" className="flex min-w-0 flex-1 flex-wrap justify-between gap-2">
+            <Skeleton className="h-9 w-28 max-w-full" />
+            <Skeleton className="h-9 w-28 max-w-full" />
+          </div>
+        ) : (
+          <>
+            {retrying ? null : <p role="alert">暂时无法读取相邻文章。</p>}
+            <Button
+              focusableWhenDisabled
+              loading={retrying}
+              onClick={() => setAttempt((previous) => previous + 1)}
+            >
+              重新读取相邻文章
+            </Button>
+          </>
+        )}
       </div>
     );
   }

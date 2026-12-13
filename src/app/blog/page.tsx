@@ -26,7 +26,10 @@ export default async function Blog({ searchParams }: BlogPageProps) {
   return (
     <Content className="mx-auto max-w-[700px]">
       <h1 className="sr-only">文章列表</h1>
-      <BlogListOperationBar canWrite={author.status === "success"} />
+      <BlogListOperationBar
+        canWrite={author.status === "success"}
+        showsResults={result.status === "success" && result.data.blogs.length > 0}
+      />
       {result.status !== "success" ? (
         <NeuPanel elevation="flat">
           <p role="alert">暂时无法读取文章列表。</p>

@@ -1,7 +1,7 @@
 import React from "react";
-import { DailyData } from "@/app/daily/page";
+import type { DailyData } from "@/app/daily/page";
 import { NeuSurface } from "@/components/ui/neu-surface";
-import { IconSpinner } from "@/components/Icon/presetIcon";
+import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 import WorkoutCard from "./WorkoutCard";
 import Tag from "@/components/Tag";
 import dayjs from "dayjs";
@@ -11,14 +11,29 @@ interface Props {
   loading: boolean;
 }
 
+export function DailySummarySkeleton() {
+  return (
+    <NeuSurface elevation="flat">
+      <LoadingStatus>正在读取当天训练记录…</LoadingStatus>
+      <div aria-busy="true" className="space-y-3">
+        <div className="flex flex-wrap justify-between gap-1">
+          <Skeleton className="h-6 w-36" />
+          <div className="flex items-center gap-1">
+            <Skeleton className="h-6 w-12" />
+            <Skeleton className="h-6 w-12" />
+          </div>
+        </div>
+        <div className="w-full max-w-sm space-y-2">
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-3 w-3/4" />
+        </div>
+      </div>
+    </NeuSurface>
+  );
+}
+
 function DailySummary({ dailyData, loading = false }: Props) {
-  if (loading) {
-    return (
-      <NeuSurface role="status" aria-label="正在读取当天训练记录">
-        <IconSpinner />
-      </NeuSurface>
-    );
-  }
+  if (loading) return <DailySummarySkeleton />;
   if (!dailyData) {
     return <NeuSurface>所选日期暂无训练</NeuSurface>;
   }

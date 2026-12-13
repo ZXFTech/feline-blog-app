@@ -131,8 +131,10 @@ describe("spec 0016 private draft management", () => {
     render(<BlogDrafts initial={actionResult.success(page)} />);
     await user.click(screen.getByRole("button", { name: "删除草稿" }));
     await user.dblClick(screen.getByRole("button", { name: "确认删除" }));
-    expect(screen.getByRole("status")).toHaveTextContent("正在读取草稿…");
-    expect(screen.getByRole("button", { name: "删除草稿" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("正在删除草稿…");
+    expect(screen.getByRole("status")).toHaveClass("sr-only");
+    expect(screen.getByRole("button", { name: "删除草稿" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "删除草稿" })).toHaveAttribute("aria-busy", "true");
     expect(actions.remove).toHaveBeenCalledTimes(1);
     await act(async () => {
       complete(actionResult.success({ draftId: row.id }));

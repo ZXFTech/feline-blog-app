@@ -10,6 +10,7 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 
 export default function FeedbackDemo({ compact = false }: DemoProps) {
   const [selected, setSelected] = useState(false);
@@ -19,6 +20,7 @@ export default function FeedbackDemo({ compact = false }: DemoProps) {
     return (
       <div className="space-y-3">
         <ProgressBar value={68} type="primary" showLabel="percentage" />
+        <Skeleton className="h-3 w-1/2" />
         <div className="flex gap-2">
           <Badge variant="success">ready</Badge>
           <Tag>主题样例</Tag>
@@ -56,7 +58,7 @@ export default function FeedbackDemo({ compact = false }: DemoProps) {
 
       <ComponentDemoGroup
         title="2. 进度与消息 ProgressBar / ProMessage"
-        description="ProgressBar 呈现确定进度，ProMessage 通过全局消息区域反馈操作结果。"
+        description="ProgressBar 呈现确定进度，Skeleton 保留待加载内容的位置，ProMessage 反馈操作结果。"
       >
         <DemoSection nested title="进度尺寸与语义色">
           <div className="grid min-w-64 flex-1 gap-4">
@@ -85,6 +87,21 @@ export default function FeedbackDemo({ compact = false }: DemoProps) {
           <Button variant="danger" onClick={() => toast.error("这是固定错误样例")}>
             错误消息
           </Button>
+        </DemoSection>
+        <DemoSection nested title="静态骨架 Skeleton">
+          <div className="w-full max-w-md">
+            <LoadingStatus>正在读取文章…</LoadingStatus>
+            <ul aria-busy="true" aria-label="文章列表" className="space-y-4">
+              <li className="space-y-2">
+                <Skeleton className="w-2/3" />
+                <Skeleton className="h-3 w-5/6" />
+              </li>
+              <li className="space-y-2">
+                <Skeleton className="w-1/2" />
+                <Skeleton className="h-3 w-3/4" />
+              </li>
+            </ul>
+          </div>
         </DemoSection>
       </ComponentDemoGroup>
 

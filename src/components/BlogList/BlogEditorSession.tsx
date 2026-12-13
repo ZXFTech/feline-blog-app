@@ -11,6 +11,7 @@ import {
 } from "react";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +25,8 @@ import {
 import { DraftController, type DraftAdapter } from "@/lib/blog/draft-controller";
 import type { BlogEditorSeed } from "@/types/blog-draft";
 import type { TagData } from "@/components/TagEditor";
+
+type Retry = "save" | "publication" | "exit";
 
 interface Props {
   seed: BlogEditorSeed;
@@ -78,6 +81,8 @@ function EditorSessionInstance({
   const [copyMessage, setCopyMessage] = useState("");
   const [copyFailed, setCopyFailed] = useState(false);
   const [navigationMessage, setNavigationMessage] = useState("");
+  const [pendingRetry, setPendingRetry] = useState<Retry | null>(null);
+  const retryInProgress = useRef(false);
   const exitPending = useRef(false);
   const bypassUnload = useRef(false);
   const frozen = controller.isFrozen();
@@ -120,32 +125,55 @@ function EditorSessionInstance({
       exitPending.current = false;
     }
   }
-  const message =
+  function retry(kind: Retry, operation: () => Promise<unknown>) {
+    if (retryInProgress.current) return;
+    retryInProgress.current = true;
+    setPendingRetry(kind);
+    startTransition(async () => {
+      try {
+        await operation();
+      } finally {
+        retryInProgress.current = false;
+        setPendingRetry(null);
+      }
+    });
+  }
+
+  const submitting = state.publication === "saving" || state.publication === "publishing";
+  const autosaving = state.phase === "saving" && !submitting && pendingRetry === null;
+  const pendingMessage = state.loadingLatest
+    ? "正在读取最新草稿"
+    : pendingRetry === "publication"
+      ? "正在确认发布结果"
+      : submitting
+        ? "正在提交文章…"
+        : state.phase === "saving" || pendingRetry === "save" || pendingRetry === "exit"
+          ? "正在保存草稿…"
+          : "";
+  const message = pendingMessage || (
     state.publication === "success"
       ? state.result?.publicationState === "deleted"
         ? "发布已完成，但文章现已删除"
         : "发布已完成"
       : state.publication === "unknown"
         ? "发布结果尚未确认，请重试确认发布结果"
-        : state.publication === "publishing"
-          ? "正在提交文章…"
-          : state.phase === "conflict"
-            ? "草稿已在其他位置更新或删除，已停止自动保存"
-            : state.phase === "failed"
-              ? "草稿保存或提交失败，当前输入仍保留在本页"
-              : state.phase === "saving"
-                ? "正在保存草稿…"
-                : state.phase === "dirty"
-                  ? "有修改尚未保存"
-                  : state.phase === "saved"
-                    ? "草稿已保存"
-                    : "修改后自动保存草稿，提交后公开。";
+        : state.phase === "conflict"
+          ? "草稿已在其他位置更新或删除，已停止自动保存"
+          : state.phase === "failed"
+            ? "草稿保存或提交失败，当前输入仍保留在本页"
+            : state.phase === "dirty"
+              ? "有修改尚未保存"
+              : state.phase === "saved"
+                ? "草稿已保存"
+                : "修改后自动保存草稿，提交后公开。"
+  );
   return (
     <MarkdownEditor
       blog={state.snapshot}
       optionTags={optionTags}
       tagOptionsNotice={tagOptionsNotice}
       loading={frozen}
+      submitPending={submitting && pendingRetry !== "publication"}
       composing={state.composing}
       onTitleChange={(event) => controller.update({ title: event.target.value })}
       onContentChange={(event) => controller.update({ content: event.target.value })}
@@ -161,9 +189,18 @@ function EditorSessionInstance({
       dialogOpen={dialog !== null}
       status={
         <div className="flex min-w-0 flex-col gap-[var(--spacing-panel-gap-default)] p-0">
-          <p role="status" aria-live="polite" aria-atomic="true">
+          <p
+            role="status"
+            aria-atomic="true"
+            className={pendingMessage ? "sr-only" : undefined}
+          >
             {message}
           </p>
+          {autosaving ? (
+            <div aria-busy="true" className="flex h-lh items-center p-0">
+              <Skeleton className="h-2 w-20" />
+            </div>
+          ) : null}
           {state.failure ? (
             <p role="alert">
               {state.failure.message}
@@ -177,25 +214,30 @@ function EditorSessionInstance({
               ) : null}
             </p>
           ) : null}
-          {state.phase === "failed" && !frozen ? (
+          {(state.phase === "failed" && !frozen) || pendingRetry === "save" ? (
             <Button
               className="self-start"
-              onClick={() => startTransition(() => controller.retry().then(() => {}))}
+              loading={pendingRetry === "save"}
+              focusableWhenDisabled
+              onClick={() => retry("save", controller.retry)}
             >
               重试保存
             </Button>
           ) : null}
-          {state.publication === "unknown" ? (
+          {state.publication === "unknown" || pendingRetry === "publication" ? (
             <Button
               className="self-start"
-              onClick={() => startTransition(() => controller.confirmPublication())}
+              loading={pendingRetry === "publication"}
+              focusableWhenDisabled
+              onClick={() => retry("publication", () => controller.confirmPublication())}
             >
               重试确认发布结果
             </Button>
           ) : null}
-          {state.phase === "conflict" && !frozen ? (
+          {(state.phase === "conflict" && !frozen) || state.loadingLatest ? (
             <div className="flex flex-wrap gap-[var(--spacing-panel-gap-default)] p-0">
               <Button
+                disabled={state.loadingLatest}
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(state.snapshot.content);
@@ -209,7 +251,13 @@ function EditorSessionInstance({
               >
                 复制正文
               </Button>
-              <Button onClick={() => setDialog("load")}>载入最新草稿</Button>
+              <Button
+                loading={state.loadingLatest}
+                focusableWhenDisabled
+                onClick={() => setDialog("load")}
+              >
+                载入最新草稿
+              </Button>
             </div>
           ) : null}
           {copyMessage ? <p role="alert">{copyMessage}</p> : null}
@@ -225,10 +273,15 @@ function EditorSessionInstance({
           {exitFailed ? (
             <div className="flex flex-wrap items-center gap-[var(--spacing-panel-gap-default)] p-0">
               <p>未能保存，仍停留在编辑页。</p>
-              <Button disabled={frozen} onClick={() => startTransition(exit)}>
+              <Button
+                disabled={frozen}
+                loading={pendingRetry === "exit"}
+                focusableWhenDisabled
+                onClick={() => retry("exit", exit)}
+              >
                 重试保存并退出
               </Button>
-              <Button disabled={frozen} onClick={() => setDialog("exit")}>
+              <Button disabled={frozen || pendingRetry === "exit"} onClick={() => setDialog("exit")}>
                 放弃未保存修改并退出
               </Button>
             </div>

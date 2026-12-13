@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import TodoLoading from "./loading";
 import TodoPage from "./page";
 
 const actions = vi.hoisted(() => ({ getTodoList: vi.fn() }));
@@ -8,6 +9,15 @@ vi.mock("./TodoList", () => ({ default: () => null }));
 
 describe("todo access and read recovery", () => {
   beforeEach(() => vi.resetAllMocks());
+
+  it("uses a static skeleton with a screen-reader-only status and no interactive placeholders", () => {
+    const { container } = render(<TodoLoading />);
+
+    expect(screen.getByRole("heading", { name: "待办" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveClass("sr-only");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(container.querySelector('[aria-busy="true"] [aria-hidden="true"]')).toBeInTheDocument();
+  });
 
   it("offers sign-in with the return path for an anonymous visit", async () => {
     actions.getTodoList.mockResolvedValue({ status: "unauthenticated", message: "请登录" });

@@ -28,6 +28,7 @@ import type {
   PomodoroSettlement,
 } from "@/types/pomodoro";
 import PomodoroHistoryPanel from "./PomodoroHistoryPanel";
+import { PomodoroWorkspaceSkeleton } from "./PomodoroLoading";
 import PomodoroOperationPanel from "./PomodoroOperationPanel";
 import PomodoroTimer from "./PomodoroTimer";
 import PomodoroTitleBridge from "./PomodoroTitleBridge";
@@ -105,7 +106,7 @@ function PomodoroWorkspace({ userId }: { userId: string }) {
         [key]: {
           records: current[key]?.records ?? [],
           status: "loading",
-          error: null,
+          error: current[key]?.error ?? null,
           requestId,
         },
       }));
@@ -271,19 +272,7 @@ function PomodoroWorkspace({ userId }: { userId: string }) {
   const conflicts = controller.outbox.filter((item) => item.status === "conflict");
   const selectedEntry = monthEntries[selectedCacheKey];
 
-  if (controller.lifecycle !== "ready")
-    return (
-      <Content className="flex items-center justify-center">
-        <main className="w-full" aria-labelledby="pomodoro-loading-title">
-          <NeuSurface className="p-6 text-center" role="status">
-            <h1 id="pomodoro-loading-title" className="text-xl font-bold">
-              正在恢复番茄钟状态
-            </h1>
-            <p className="mt-2">恢复完成后就可以继续操作。</p>
-          </NeuSurface>
-        </main>
-      </Content>
-    );
+  if (controller.lifecycle !== "ready") return <PomodoroWorkspaceSkeleton />;
 
   return (
     <>
@@ -296,7 +285,7 @@ function PomodoroWorkspace({ userId }: { userId: string }) {
             todayKey={todayKey}
             timeZone={timeZone}
             records={selectedHistory}
-            loading={selectedEntry?.status === "loading" && selectedHistory.length === 0}
+            loading={!selectedEntry || selectedEntry.status === "loading"}
             error={selectedEntry?.error ?? null}
             pendingCount={pendingCount + syncingCount}
             failedCount={failedItems.length}

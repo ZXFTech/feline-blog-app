@@ -19,15 +19,37 @@ describe("Button", () => {
     expect(ref.current).toHaveAttribute("type", "submit");
   });
 
-  it("blocks clicks while loading", async () => {
+  it("announces loading, hides the motion-sensitive spinner, and blocks clicks", async () => {
     const onClick = vi.fn();
     render(
-      <Button loading onClick={onClick}>
+      <Button loading aria-busy={false} onClick={onClick}>
         保存
       </Button>
     );
-    await userEvent.click(screen.getByRole("button", { name: /保存/ }));
+    const button = screen.getByRole("button", { name: "保存" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button.querySelector("svg[aria-hidden='true']")).toHaveClass(
+      "motion-reduce:animate-none"
+    );
+    await userEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("keeps the same leading slot when reserved loading changes", () => {
+    const { rerender } = render(<Button reserveLoadingIcon>保存</Button>);
+    const button = screen.getByRole("button", { name: "保存" });
+    const slot = button.querySelector("[data-slot='button-loading-icon']");
+    expect(slot).toHaveClass("size-[1em]");
+    expect(slot).toBeEmptyDOMElement();
+    rerender(
+      <Button reserveLoadingIcon loading>
+        保存
+      </Button>
+    );
+    expect(screen.getByRole("button", { name: "保存" })).toBe(button);
+    expect(button.querySelector("[data-slot='button-loading-icon']")).toBe(slot);
+    expect(slot?.querySelector("svg")).toBeInTheDocument();
   });
 
   it("keeps semantic text colors when a size variant is applied", () => {

@@ -67,7 +67,6 @@ describe("PomodoroOperationPanel", () => {
   it.each([
     [{ pendingCount: 0 }, "没有待同步记录"],
     [{ isOnline: false }, "离线时不能同步"],
-    [{ isSyncing: true }, "正在同步"],
   ])("AC-11 disables retry and explains why", (override, reason) => {
     render(<PomodoroOperationPanel {...baseProps} {...override} />);
 
@@ -87,6 +86,15 @@ describe("PomodoroOperationPanel", () => {
     await user.click(screen.getByRole("button", { name: "采用服务端记录" }));
 
     expect(onAdoptServer).toHaveBeenCalledWith("event-1");
+  });
+
+  it("uses the synchronization button's loading state and keeps its action label", () => {
+    render(<PomodoroOperationPanel {...baseProps} isSyncing />);
+
+    const retryButton = screen.getByRole("button", { name: "立即同步" });
+    expect(retryButton).toBeDisabled();
+    expect(retryButton).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText("正在同步")).not.toBeInTheDocument();
   });
 
   it("AC-11 disables adoption when the server record is unavailable", () => {

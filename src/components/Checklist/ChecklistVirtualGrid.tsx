@@ -15,6 +15,7 @@ import {
   restoreChecklists,
   softDeleteChecklist,
   softDeleteChecklists,
+  verifyChecklistDeleteTargets,
 } from "@/db/checklistAction";
 import type { Checklist } from "@/lib/checklist";
 import type { ChecklistListItem, ChecklistListResult } from "@/types/checklist";
@@ -22,6 +23,12 @@ import type { ChecklistListItem, ChecklistListResult } from "@/types/checklist";
 interface ChecklistVirtualGridProps {
   initial: ChecklistListResult;
   query: { expiry: string; confirmation: string; q: string };
+}
+
+function hasSameTargets(targets: ChecklistListItem[], items: ChecklistListItem[]) {
+  return targets.every(({ id, revision }) =>
+    items.some((item) => item.id === id && item.revision === revision)
+  );
 }
 
 function asCard(row: ChecklistListItem): Checklist {
@@ -52,6 +59,8 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
   const [batchMode, setBatchMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteTargets, setDeleteTargets] = useState<ChecklistListItem[]>([]);
+  const [deleteNeedsRefresh, setDeleteNeedsRefresh] = useState(false);
+  const deleteBlocked = filtering || deleteNeedsRefresh || !hasSameTargets(deleteTargets, items);
   const undoToast = (undoVisibleUntil: string, serverNow: string) =>
     Math.max(0, new Date(undoVisibleUntil).getTime() - new Date(serverNow).getTime());
 
@@ -68,12 +77,16 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
     setItems(initial.items);
     setCursor(initial.nextCursor);
     setSelected(new Set());
-    setDeleteTargets([]);
     setLoadError("");
   }, [initial]);
 
   useEffect(() => {
-    if (query.expiry !== "active" || !items.length) return;
+    setDeleteTargets([]);
+    setDeleteNeedsRefresh(false);
+  }, [query.expiry, query.confirmation, query.q]);
+
+  useEffect(() => {
+    if (query.expiry !== "active" || !items.length || deleteTargets.length) return;
     const serverBase = new Date(initial.serverNow).getTime();
     const receivedAt = performance.now();
     const nextExpiry = Math.min(...items.map((item) => new Date(item.expiresAt).getTime()));
@@ -85,7 +98,7 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", refreshVisible);
     };
-  }, [initial.serverNow, items, query.expiry, router]);
+  }, [initial.serverNow, items, query.expiry, router, deleteTargets.length]);
 
   const layout = width >= 1088 ? "card" : "list";
   const size = width >= 1400 ? "lg" : width >= 640 ? "md" : "sm";
@@ -136,7 +149,7 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
   };
 
   const deleteConfirmed = async () => {
-    if (filtering) return;
+    if (deleteBlocked) return;
     const targets = deleteTargets;
     if (!targets.length) return "请重新选择要删除的清单。";
     try {
@@ -187,8 +200,16 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
       setBatchMode(false);
       router.refresh();
     } catch {
-      router.refresh();
-      return "删除结果未知，正在重新读取清单列表，请核对后重试。";
+      const result = await verifyChecklistDeleteTargets(
+        targets.map(({ id, revision }) => ({ id, revision }))
+      ).catch(() => undefined);
+      if (result?.status === "success" && result.data) {
+        return "未收到删除结果。已核对所选清单，可以重试。";
+      }
+      setDeleteNeedsRefresh(true);
+      return result?.status === "success"
+        ? "所选清单已发生变化。关闭提示后，请核对清单列表或回收站。"
+        : "暂时无法核对删除结果。关闭提示后，请核对清单列表或回收站。";
     }
   };
 
@@ -294,10 +315,17 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
         </div>
       ) : null}
       <ChecklistDeleteDialog
+        key={new URLSearchParams(query).toString()}
         open={deleteTargets.length > 0}
         title="确认删除清单"
-        confirmDisabled={filtering}
-        onClose={() => setDeleteTargets([])}
+        confirmDisabled={deleteBlocked}
+        onClose={() => {
+          setDeleteTargets([]);
+          if (deleteNeedsRefresh) {
+            setDeleteNeedsRefresh(false);
+            router.refresh();
+          }
+        }}
         onConfirm={deleteConfirmed}
       >
         将 {deleteTargets.length} 份清单移入回收站。你可以在三十天内恢复。

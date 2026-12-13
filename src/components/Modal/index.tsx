@@ -23,6 +23,7 @@ interface Props {
   cancelText?: string;
   okType?: ModalButtonType;
   okIcon?: IconType;
+  okDisabled?: boolean;
   okLoading?: boolean;
   cancelType?: ModalButtonType;
   closeIcon?: boolean | IconType | string;
@@ -38,6 +39,7 @@ const Modal = ({
   onOk,
   children,
   title,
+  okDisabled,
   okLoading,
   okIcon,
   footer = "default",
@@ -83,7 +85,13 @@ const Modal = ({
     return (
       <>
         {(footer === "ok" || footer === "default") && (
-          <Button materialIcon={okIcon} loading={okLoading} variant={okType} onClick={onOk}>
+          <Button
+            materialIcon={okIcon}
+            disabled={okDisabled}
+            loading={okLoading}
+            variant={okType}
+            onClick={onOk}
+          >
             {okText}
           </Button>
         )}

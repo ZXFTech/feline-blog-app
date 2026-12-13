@@ -1,6 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable react-hooks/preserve-manual-memoization */
-/* eslint-disable react-hooks/refs */
 "use client";
 
 import React, {
@@ -16,6 +15,7 @@ import React, {
 } from "react";
 import ReactDOM from "react-dom";
 
+import { Button } from "@/components/ui/button";
 import { CloseIcon, getAsset, Loader } from "./assets";
 import { useIsDocumentHidden } from "./hooks";
 import { toast, ToastState } from "./state";
@@ -113,13 +113,15 @@ const Toast = (props: ToastProps) => {
   const [isSwiped, setIsSwiped] = useState(false);
   const [offsetBeforeRemove, setOffsetBeforeRemove] = useState(0);
   const [initialHeight, setInitialHeight] = useState(0);
+  const [actionPending, setActionPending] = useState(false);
+  const actionPendingRef = useRef(false);
   const remainingTime = useRef(toast.duration || durationFromToaster || TOAST_LIFETIME);
   const dragStartTime = useRef<Date | null>(null);
   const toastRef = useRef<HTMLLIElement>(null);
   const isFront = index === 0;
   const isVisible = index + 1 <= visibleToasts;
   const toastType = toast.type!;
-  const dismissible = toast.dismissible !== false;
+  const dismissible = toast.dismissible !== false && !actionPending;
   const toastClassname = toast.className || "";
   const toastDescriptionClassname = toast.descriptionClassName || "";
   // Height index is used to calculate the offset as it gets updated before the toast array, which means we can calculate the new layout faster.
@@ -249,14 +251,14 @@ const Toast = (props: ToastProps) => {
       }, remainingTime.current);
     };
 
-    if (expanded || interacting || isDocumentHidden) {
+    if (expanded || interacting || isDocumentHidden || actionPending) {
       pauseTimer();
     } else {
       startTimer();
     }
 
     return () => clearTimeout(timeoutId);
-  }, [expanded, interacting, toast, toastType, isDocumentHidden, deleteToast]);
+  }, [expanded, interacting, toast, toastType, isDocumentHidden, deleteToast, actionPending]);
 
   useEffect(() => {
     if (toast.delete) {
@@ -451,6 +453,7 @@ const Toast = (props: ToastProps) => {
       {closeButton && !toast.jsx && toastType !== "loading" ? (
         <button
           aria-label={closeButtonAriaLabel}
+          disabled={actionPending}
           data-disabled={disabled}
           data-close-button
           onClick={
@@ -518,21 +521,35 @@ const Toast = (props: ToastProps) => {
       {isValidElement(toast.action) ? (
         toast.action
       ) : toast.action && isAction(toast.action) ? (
-        <button
+        <Button
+          type="button"
+          size="xs"
           data-button
           data-action
+          loading={actionPending}
           style={toast.actionButtonStyle || actionButtonStyle}
-          onClick={(event) => {
-            // We need to check twice because typescript
-            if (!isAction(toast.action)) return;
-            toast.action.onClick?.(event);
-            if (event.defaultPrevented) return;
-            deleteToast();
+          onClick={async (event) => {
+            if (!isAction(toast.action) || actionPendingRef.current) return;
+            try {
+              const result = toast.action.onClick(event);
+              if (result) {
+                actionPendingRef.current = true;
+                setActionPending(true);
+                await result;
+              }
+              if (!event.defaultPrevented) deleteToast();
+            } catch {
+              ToastState.error("暂时无法完成操作，请重试。");
+              deleteToast();
+            } finally {
+              actionPendingRef.current = false;
+              setActionPending(false);
+            }
           }}
-          className={cn(classNames?.actionButton, toast?.classNames?.actionButton)}
+          className={cn("shadow-none", classNames?.actionButton, toast?.classNames?.actionButton)}
         >
           {toast.action.label}
-        </button>
+        </Button>
       ) : null}
     </li>
   );

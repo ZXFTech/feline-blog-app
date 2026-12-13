@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Modal from "@/components/Modal";
 import { InputField } from "@/components/ui/input-field";
 import Switch from "@/components/ToggleSwitch";
@@ -22,6 +22,8 @@ interface AddSessionModalProps {
   onClose: () => void;
   onSubmit: (data: WorkoutItemData) => void;
   loading?: boolean;
+  submitDisabled?: boolean;
+  verificationFeedback?: ReactNode;
   activityName?: string;
 }
 
@@ -32,6 +34,8 @@ export default function WorkoutEditor({
   onClose,
   onSubmit,
   loading = false,
+  submitDisabled,
+  verificationFeedback,
 }: AddSessionModalProps) {
   const [formData, setFormData] = useState<Partial<WorkoutItemData>>({});
 
@@ -66,6 +70,7 @@ export default function WorkoutEditor({
       visible={visible}
       onClose={onClose}
       onOk={handleSubmit}
+      okDisabled={submitDisabled}
       okLoading={loading}
       okText="添加训练"
       title={`添加训练记录 · ${date}`}
@@ -76,6 +81,7 @@ export default function WorkoutEditor({
             {error}
           </p>
         ) : null}
+        {verificationFeedback}
         <div>
           <label
             htmlFor="workout-item-name"

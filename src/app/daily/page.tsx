@@ -1,17 +1,18 @@
 "use client";
 
 import { getStartOfWeek, WeeklyView } from "@/components/DailyStatus/WeeklyView";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ProMessage";
 import { getDailyStatus, getDailyRangeStatus, updateDailyStatus } from "@/db/dailyAction";
 import logger from "@/lib/logger/Logger";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import DailySummary from "@/components/DailyStatus/DailySummary";
 import WorkoutEditor, { type WorkoutItemData } from "@/components/DailyStatus/WorkoutEditor";
 import Content from "@/components/Content";
 import { NeuPanel } from "@/components/ui/neu-panel";
-import type { ActionFailure } from "@/lib/server/actionResult";
+import { actionResult, type ActionFailure, type ActionResult } from "@/lib/server/actionResult";
 
 export type WorkoutSetData = {
   reps?: number | null;
@@ -80,6 +81,15 @@ function previousReadFailure(read: ReadState<unknown> | undefined, resourceKey: 
   }
 }
 
+async function readDailyStatus(date: string): Promise<ActionResult<DailyData | null>> {
+  try {
+    return await getDailyStatus(date);
+  } catch (error) {
+    logger.error("获取训练数据失败", error);
+    return actionResult.failure("temporary_failure", "暂时无法读取当天记录");
+  }
+}
+
 function Daily() {
   const searchParams = useSearchParams();
   const requestedDate = searchParams.get("date") ?? "";
@@ -103,7 +113,11 @@ function Daily() {
   const [editorDate, setEditorDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [saveChecks, setSaveChecks] = useState<Record<string, ActionResult<DailyData | null>>>({});
+  const [retryingSaveCheck, setRetryingSaveCheck] = useState(false);
   const savingRef = useRef(false);
+  const saveCheck = editorDate ? saveChecks[editorDate] : undefined;
+  const saveCheckError = saveCheck && saveCheck.status !== "success" ? saveCheck : undefined;
   const dailyKey = `${selectedDateKey}:${refreshCount}`;
   const weeklyKey = `${weekStartKey}:${refreshCount}:${weekRetry}`;
   const currentDaily = daily?.key === dailyKey ? daily : undefined;
@@ -117,24 +131,14 @@ function Daily() {
 
   useEffect(() => {
     let active = true;
-    getDailyStatus(selectedDateKey)
-      .then((result) => {
-        if (!active) return;
-        setDaily(
-          result.status === "success"
-            ? { key: dailyKey, data: result.data }
-            : { key: dailyKey, error: result }
-        );
-      })
-      .catch((error) => {
-        logger.error("获取训练数据失败", error);
-        if (active) {
-          setDaily({
-            key: dailyKey,
-            error: { status: "temporary_failure", message: "暂时无法读取当天记录" },
-          });
-        }
-      });
+    readDailyStatus(selectedDateKey).then((result) => {
+      if (!active) return;
+      setDaily(
+        result.status === "success"
+          ? { key: dailyKey, data: result.data }
+          : { key: dailyKey, error: result }
+      );
+    });
     return () => {
       active = false;
     };
@@ -165,11 +169,42 @@ function Daily() {
     };
   }, [weekStartKey, weekEndKey, weeklyKey]);
 
+  async function verifySave(date: string) {
+    const result = await readDailyStatus(date);
+    setSaveChecks((previous) => ({ ...previous, [date]: result }));
+    if (result.status === "success") {
+      const verifiedKey = `${date}:${refreshCount}`;
+      setDaily((current) =>
+        current?.key === verifiedKey ? { key: verifiedKey, data: result.data } : current
+      );
+      setWeekRetry((count) => count + 1);
+    }
+  }
+
+  async function retrySaveVerification() {
+    if (!editorDate || savingRef.current || saveCheckError?.status !== "temporary_failure") return;
+    savingRef.current = true;
+    setRetryingSaveCheck(true);
+    try {
+      await verifySave(editorDate);
+    } finally {
+      savingRef.current = false;
+      setRetryingSaveCheck(false);
+    }
+  }
+
   const handleSubmit = async (data: WorkoutItemData) => {
-    if (!editorDate || savingRef.current) return;
+    if (!editorDate || savingRef.current || saveCheckError) return;
     savingRef.current = true;
     setLoading(true);
     setSaveError("");
+    if (saveCheck) {
+      setSaveChecks((previous) => {
+        const current = { ...previous };
+        delete current[editorDate];
+        return current;
+      });
+    }
     try {
       const result = await updateDailyStatus({
         date: editorDate,
@@ -195,8 +230,7 @@ function Daily() {
       toast.success("训练数据已保存");
     } catch (error) {
       logger.error("保存训练数据失败", error);
-      setRefreshCount((count) => count + 1);
-      setSaveError("暂时无法确认保存结果，请核对所选日期的记录后再提交。");
+      await verifySave(editorDate);
     } finally {
       savingRef.current = false;
       setLoading(false);
@@ -266,6 +300,38 @@ function Daily() {
               if (!savingRef.current) setEditorDate(null);
             }}
             loading={loading}
+            submitDisabled={Boolean(saveCheckError)}
+            verificationFeedback={
+              saveCheckError ? (
+                <div className="space-y-2">
+                  <p role="alert" className="text-sm text-destructive">
+                    保存结果未知。{saveCheckError.message}
+                  </p>
+                  {saveCheckError.status === "temporary_failure" ? (
+                    <Button type="button" loading={retryingSaveCheck} onClick={retrySaveVerification}>
+                      重试读取当天记录
+                    </Button>
+                  ) : null}
+                  {saveCheckError.status === "unauthenticated" ? (
+                    <Link
+                      href={`/login?returnTo=${encodeURIComponent(`/daily?date=${editorDate}`)}`}
+                      className={buttonVariants()}
+                    >
+                      前往登录
+                    </Link>
+                  ) : null}
+                </div>
+              ) : saveCheck?.status === "success" ? (
+                <div className="space-y-2">
+                  <p role="status" className="text-sm">
+                    保存结果未知。已重新读取当天记录，请核对后再提交。
+                  </p>
+                  <div className="max-h-40 overflow-auto">
+                    <DailySummary dailyData={saveCheck.data} loading={false} />
+                  </div>
+                </div>
+              ) : null
+            }
           />
         ) : null}
       </main>

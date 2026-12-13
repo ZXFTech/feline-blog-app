@@ -17,6 +17,10 @@ interface ChecklistItemTrashDialogProps {
   onRestored: () => void;
 }
 
+type RestoreFeedback =
+  | { status: "unverified"; itemId: string }
+  | { status: "checked" | "rejected"; message: string };
+
 export function ChecklistItemTrashDialog({
   checklistId,
   open,
@@ -25,25 +29,45 @@ export function ChecklistItemTrashDialog({
 }: ChecklistItemTrashDialogProps) {
   const [items, setItems] = useState<ChecklistItemTrashItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState<"initial" | "more" | null>("initial");
+  const [loading, setLoading] = useState<"initial" | "refresh" | "more" | null>("initial");
   const [error, setError] = useState("");
+  const [restoreFeedback, setRestoreFeedback] = useState<RestoreFeedback | null>(null);
   const generation = useRef(0);
   const restorePending = useRef(false);
   const [restoring, setRestoring] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (mode: "initial" | "refresh", verifyItemId?: string) => {
     const request = ++generation.current;
-    setLoading("initial");
-    setError("");
-    setItems([]);
-    setCursor(null);
+    setLoading(mode);
+    if (mode === "initial") {
+      setError("");
+      setItems([]);
+      setCursor(null);
+      setRestoreFeedback(null);
+    }
     try {
       const result = await getChecklistItemTrash(checklistId);
       if (generation.current !== request) return;
-      if (result.status === "success") {
-        setItems(result.data.items);
-        setCursor(result.data.nextCursor);
-      } else setError(result.message);
+      if (result.status !== "success") {
+        if (["unauthenticated", "forbidden", "not_found"].includes(result.status)) {
+          setItems([]);
+          setCursor(null);
+        }
+        setError(result.message);
+        return;
+      }
+      setError("");
+      setItems(result.data.items);
+      setCursor(result.data.nextCursor);
+      if (verifyItemId) {
+        const stillDeleted = result.data.items.some((item) => item.id === verifyItemId);
+        setRestoreFeedback({
+          status: "checked",
+          message: stillDeleted
+            ? "已核对，项目仍在回收站，可以重新恢复。"
+            : "已重新读取回收站，请核对恢复结果。",
+        });
+      }
     } catch {
       if (generation.current === request) setError("暂时无法读取已删除项目。");
     } finally {
@@ -77,16 +101,19 @@ export function ChecklistItemTrashDialog({
       setLoading("initial");
       return;
     }
-    void load();
+    void load("initial");
     return () => {
       generation.current += 1;
     };
   }, [open, load]);
 
   const restore = async (item: ChecklistItemTrashItem) => {
-    if (loading || restorePending.current) return;
+    if (loading || restorePending.current || restoreFeedback?.status === "unverified") return;
+    const request = generation.current;
     restorePending.current = true;
     setRestoring(item.id);
+    setRestoreFeedback(null);
+    setError("");
     try {
       const result = await restoreChecklistItem({
         checklistId,
@@ -94,8 +121,9 @@ export function ChecklistItemTrashDialog({
         itemRevision: item.revision,
         parentRevision: item.parentRevision,
       });
+      if (generation.current !== request) return;
       if (result.status !== "success") {
-        toast.error(result.message);
+        setRestoreFeedback({ status: "rejected", message: result.message });
         return;
       }
       setItems((current) =>
@@ -106,13 +134,16 @@ export function ChecklistItemTrashDialog({
       toast.success("清单项目已恢复");
       onRestored();
     } catch {
-      await load();
-      toast.error("恢复结果未知，已重新读取已删除项目");
+      if (generation.current !== request) return;
+      setRestoreFeedback({ status: "unverified", itemId: item.id });
+      await load("refresh", item.id);
     } finally {
       restorePending.current = false;
       setRestoring(null);
     }
   };
+
+  const unverifiedItemId = restoreFeedback?.status === "unverified" ? restoreFeedback.itemId : undefined;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -136,11 +167,22 @@ export function ChecklistItemTrashDialog({
           ) : null}
           {loading !== "initial" && error ? (
             <div role="alert" className="flex items-center gap-3 py-4 text-sm text-destructive">
-              <span>{error}</span>
-              <Button size="sm" onClick={load}>
+              <span>{unverifiedItemId ? `暂时无法核对恢复结果。${error}` : error}</span>
+              <Button
+                size="sm"
+                disabled={restoring !== null}
+                loading={loading === "refresh" && restoring === null}
+                onClick={() => void load("refresh", unverifiedItemId)}
+              >
                 重试
               </Button>
             </div>
+          ) : null}
+          {restoreFeedback?.status === "rejected" ? (
+            <p role="alert" className="py-2 text-sm text-destructive">{restoreFeedback.message}</p>
+          ) : null}
+          {restoreFeedback?.status === "checked" ? (
+            <p role="status" className="py-2 text-sm">{restoreFeedback.message}</p>
           ) : null}
           {!loading && !error && items.length === 0 ? (
             <p className="py-6 text-sm text-muted-foreground">这份清单没有可恢复的项目。</p>
@@ -164,7 +206,7 @@ export function ChecklistItemTrashDialog({
                     </div>
                     <Button
                       onClick={() => restore(item)}
-                      disabled={loading !== null || restoring !== null}
+                      disabled={loading !== null || restoring !== null || Boolean(unverifiedItemId)}
                       loading={restoring === item.id}
                     >
                       恢复
@@ -175,7 +217,11 @@ export function ChecklistItemTrashDialog({
             </ul>
           ) : null}
           {!error && cursor && loading !== "initial" ? (
-            <Button onClick={loadMore} disabled={restoring !== null} loading={loading === "more"}>
+            <Button
+              onClick={loadMore}
+              disabled={restoring !== null || loading === "refresh" || Boolean(unverifiedItemId)}
+              loading={loading === "more"}
+            >
               加载更多
             </Button>
           ) : null}

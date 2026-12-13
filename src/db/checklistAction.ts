@@ -267,6 +267,33 @@ export async function getChecklistForEdit(id: string) {
   return getChecklistDetail(id);
 }
 
+export async function verifyChecklistDeleteTargets(entries: Array<{ id: string; revision: number }>) {
+  const auth = await requireAuth();
+  if (auth.status !== "success") return auth;
+  if (
+    !Array.isArray(entries) ||
+    !entries.length ||
+    entries.length > 100 ||
+    entries.some(
+      (entry) => !entry || !isUuid(entry.id) || !Number.isInteger(entry.revision) || entry.revision < 1
+    )
+  ) {
+    return actionResult.failure("invalid_input", "清单核对内容无效");
+  }
+  try {
+    const targets = entries.map(({ id, revision }) => ({ id: id.toLowerCase(), revision }));
+    const active = await db.checklist.findMany({
+      where: { id: { in: targets.map(({ id }) => id) }, userId: auth.data.id, deletedAt: null },
+      select: { id: true, revision: true },
+    });
+    const revisions = new Map(active.map(({ id, revision }) => [id, revision]));
+    return actionResult.success(targets.every(({ id, revision }) => revisions.get(id) === revision));
+  } catch (error) {
+    logger.error(safeErrorContext("verifyChecklistDeleteTargets", error, { userId: auth.data.id }));
+    return actionResult.failure("temporary_failure", "暂时无法核对清单");
+  }
+}
+
 export async function createChecklist(input: CreateChecklistInput) {
   const auth = await requireAuth();
   if (auth.status !== "success") return auth;

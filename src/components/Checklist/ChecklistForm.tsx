@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { getDefaultClassNames } from "react-day-picker";
 import { Calendar as CalendarIcon, Plus } from "lucide-react";
@@ -68,6 +68,8 @@ export interface ChecklistFormProps {
   deadlineRequired?: boolean;
   requireItem?: boolean;
   fillHeight?: boolean;
+  saveBlocked?: boolean;
+  saveFeedback?: ReactNode;
 }
 
 interface ItemFieldsValue {
@@ -340,6 +342,8 @@ export function ChecklistForm({
   deadlineRequired = false,
   requireItem = false,
   fillHeight = false,
+  saveBlocked = false,
+  saveFeedback,
 }: ChecklistFormProps) {
   const uid = useId();
   const height = useChecklistFormHeight(fillHeight);
@@ -347,6 +351,7 @@ export function ChecklistForm({
   const [removeTarget, setRemoveTarget] = useState<number | null>(null);
   const [editTarget, setEditTarget] = useState<number | null>(null);
   const [pendingSnapshot, setPendingSnapshot] = useState<ChecklistFormValues | null>(null);
+  const submitPending = useRef(false);
   const editTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
   const parent = useForm<ChecklistFormValues>({ defaultValues: initialValues, mode: "onSubmit" });
   const composer = useForm<ItemFieldsValue>({ defaultValues: { detail: "" } });
@@ -359,6 +364,8 @@ export function ChecklistForm({
   const shortcut = usePlatformShortcut();
 
   const persist = async (values: ChecklistFormValues) => {
+    if (submitPending.current || saveBlocked) return;
+    submitPending.current = true;
     parent.clearErrors("root");
     setSubmitting(true);
     try {
@@ -368,11 +375,13 @@ export function ChecklistForm({
         message: error instanceof Error ? error.message : "提交失败，请稍后重试",
       });
     } finally {
+      submitPending.current = false;
       setSubmitting(false);
     }
   };
 
   const requestSubmit = parent.handleSubmit(async (values) => {
+    if (submitPending.current || saveBlocked) return;
     if (requireItem && values.items.length === 0) {
       parent.setError("root", { message: "清单至少需要一个已添加项目" });
       return;
@@ -465,6 +474,7 @@ export function ChecklistForm({
           {parent.formState.errors.root.message}
         </div>
       ) : null}
+      {saveFeedback}
 
       <div className="flex flex-col gap-2">
         <div>
@@ -696,7 +706,7 @@ export function ChecklistForm({
           >
             取消
           </Button>
-          <Button type="submit" size="md" variant="primary" loading={submitting}>
+          <Button type="submit" size="md" variant="primary" loading={submitting} disabled={saveBlocked}>
             保存
           </Button>
         </div>

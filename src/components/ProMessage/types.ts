@@ -56,7 +56,7 @@ export interface ToastIcons {
 
 export interface Action {
   label: React.ReactNode;
-  onClick: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void;
+  onClick: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void | Promise<void>;
   actionButtonStyle?: React.CSSProperties;
 }
 

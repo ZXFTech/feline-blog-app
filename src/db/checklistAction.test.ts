@@ -27,7 +27,7 @@ vi.mock("@/lib/checklists/cursor", () => ({
   signChecklistCursor: vi.fn(),
 }));
 import { readChecklistCursor } from "@/lib/checklists/cursor";
-import { addChecklistItem, getChecklistTrash } from "./checklistAction";
+import { addChecklistItem, getChecklistTrash, verifyChecklistDeleteTargets } from "./checklistAction";
 
 const input = {
   checklistId: "8dce63b7-5cda-4398-9167-bfa7f4a9c721",
@@ -140,6 +140,26 @@ describe("addChecklistItem", () => {
   it("reports a transaction failure without reporting success", async () => {
     mocks.transaction.mockRejectedValue(new Error("unavailable"));
     expect((await addChecklistItem(input)).status).toBe("temporary_failure");
+  });
+});
+
+describe("verifyChecklistDeleteTargets", () => {
+  it("checks the requested owned active rows by ID, independently from the list page", async () => {
+    const target = { id: input.checklistId, revision: 3 };
+    mocks.findTrash.mockResolvedValueOnce([target]);
+    await expect(verifyChecklistDeleteTargets([target])).resolves.toMatchObject({
+      status: "success",
+      data: true,
+    });
+    expect(mocks.findTrash).toHaveBeenCalledWith({
+      where: { id: { in: [target.id] }, userId: "owner", deletedAt: null },
+      select: { id: true, revision: true },
+    });
+    mocks.findTrash.mockResolvedValueOnce([{ ...target, revision: 4 }]);
+    await expect(verifyChecklistDeleteTargets([target])).resolves.toMatchObject({
+      status: "success",
+      data: false,
+    });
   });
 });
 

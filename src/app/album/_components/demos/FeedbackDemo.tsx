@@ -81,7 +81,20 @@ export default function FeedbackDemo({ compact = false }: DemoProps) {
         </DemoSection>
         <DemoSection nested title="真实消息触发">
           <Button onClick={() => toast.info("Album 信息样例")}>信息消息</Button>
-          <Button variant="success" onClick={() => toast.success("组件状态已更新")}>
+          <Button
+            variant="success"
+            onClick={() =>
+              toast.success("组件状态已更新", {
+                action: {
+                  label: "撤销",
+                  onClick: async () => {
+                    await new Promise<void>((resolve) => setTimeout(resolve, 800));
+                    toast.success("已撤销样例操作");
+                  },
+                },
+              })
+            }
+          >
             成功消息
           </Button>
           <Button variant="danger" onClick={() => toast.error("这是固定错误样例")}>

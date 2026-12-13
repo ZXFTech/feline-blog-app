@@ -32,7 +32,7 @@ describe("tag statistics", () => {
     );
     expect(getSortedTags).toHaveBeenCalledExactlyOnceWith("blogs", "asc", "猫");
     expect(screen.getByRole("textbox", { name: "搜索标签名称" })).toHaveValue("猫");
-    expect(screen.getByRole("status")).toHaveTextContent("没有匹配的标签");
+    expect(screen.getByText("没有匹配的标签", { selector: '[role="status"]' })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "清空输入" }));
     expect(replace).toHaveBeenCalledExactlyOnceWith("/tag?show=blogs&orderBy=asc", {
       scroll: false,

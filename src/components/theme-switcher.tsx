@@ -1,7 +1,9 @@
 "use client";
 
 import { useId } from "react";
+import { Check } from "lucide-react";
 import { InputControl } from "@/components/ui/hydration-controls";
+import { Tooltip } from "@/components/ui/tooltip";
 import { useTheme } from "@/components/theme-provider";
 import { THEMES, type Theme } from "@/lib/design-theme";
 import { cn } from "@/lib/utils";
@@ -28,22 +30,23 @@ export function ThemeSwitcher() {
     <div
       role="radiogroup"
       aria-label="Theme"
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-background p-1.5 shadow-neu-inset-sm sm:gap-2 sm:p-2"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-background p-1.5 shadow-neu-inset-sm sm:gap-2 sm:p-2 @max-[23rem]:gap-0.5 @max-[23rem]:p-1"
     >
       {THEMES.map((themeName) => {
         const active = theme === themeName;
         return (
-          <span key={themeName} className="relative size-7 shrink-0">
-            <InputControl
-              type="radio"
-              name={groupName}
-              value={themeName}
-              checked={active}
-              aria-label={LABELS[themeName]}
-              title={LABELS[themeName]}
-              onChange={() => setTheme(themeName)}
-              className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
-            />
+          <span key={themeName} className="relative size-7 shrink-0 @max-[23rem]:size-6">
+            <Tooltip content={LABELS[themeName]}>
+              <InputControl
+                type="radio"
+                name={groupName}
+                value={themeName}
+                checked={active}
+                aria-label={LABELS[themeName]}
+                onChange={() => setTheme(themeName)}
+                className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+              />
+            </Tooltip>
             <span
               aria-hidden="true"
               className={cn(
@@ -58,6 +61,11 @@ export function ThemeSwitcher() {
                   boxShadow: `inset 0 0 0 1px ${SWATCHES[themeName].ring}`,
                 }}
               />
+              {active ? (
+                <span className="absolute right-0 bottom-0 grid size-3 place-items-center rounded-full bg-foreground text-background">
+                  <Check className="size-2.5" strokeWidth={3} />
+                </span>
+              ) : null}
             </span>
           </span>
         );

@@ -5,6 +5,12 @@ import { NeuSurface } from "@/components/ui/neu-surface";
 import type { CalendarMonth } from "@/lib/pomodoro/calendar";
 import type { PomodoroOutboxItem } from "@/types/pomodoro";
 
+const recordTypeLabels = {
+  FOCUS: "专注",
+  SHORT: "短休息",
+  LONG: "长休息",
+} satisfies Record<PomodoroOutboxItem["payload"]["type"], string>;
+
 interface PomodoroOperationPanelProps {
   selectedDateKey: string;
   todayKey: string;
@@ -78,9 +84,9 @@ export default function PomodoroOperationPanel({
                 <li key={item.eventId}>
                   <NeuSurface elevation="flat" className="space-y-3 p-3 text-sm">
                     <p className="break-words">
-                      本地 {formatter.format(new Date(item.payload.endAt))}，{item.payload.type}
+                      本地 {formatter.format(new Date(item.payload.endAt))}，{recordTypeLabels[item.payload.type]}
                       {item.serverRecord
-                        ? `；服务端 ${formatter.format(new Date(item.serverRecord.endAt))}，${item.serverRecord.type}`
+                        ? `；服务端 ${formatter.format(new Date(item.serverRecord.endAt))}，${recordTypeLabels[item.serverRecord.type]}`
                         : "；服务端记录暂不可用"}
                     </p>
                     <div className="flex justify-end">

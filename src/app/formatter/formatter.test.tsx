@@ -26,6 +26,18 @@ it("keeps local preview available when the server denies saving", async () => {
   expect(mocks.save).not.toHaveBeenCalled();
 });
 
+it("announces both preview results and records skipped by the length rule", async () => {
+  render(await FormatterPage());
+  const mixed = JSON.stringify([
+    { id: "included", prompt: { decodedPrompt: [{ content }] } },
+    { id: "skipped", prompt: { decodedPrompt: [{ content: "short" }] } },
+  ]);
+  fireEvent.change(screen.getByLabelText("Midjourney JSON"), { target: { value: mixed } });
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "找到 1 条提示词。已跳过 1 条不超过 150 个字符的记录。"
+  );
+});
+
 it("associates invalid JSON with the field and disables saving when there are no results", async () => {
   render(await FormatterPage());
   const input = screen.getByLabelText("Midjourney JSON");

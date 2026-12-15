@@ -43,7 +43,7 @@ describe("ThemeProvider", () => {
     expect(document.documentElement).toHaveAttribute("data-theme-preset", "warm");
   });
 
-  it("uses the noli swatch radio group", () => {
+  it("shows a check on the selected swatch and a visible label on keyboard focus", async () => {
     render(
       <ThemeProvider>
         <ThemeSwitcher />
@@ -55,7 +55,14 @@ describe("ThemeProvider", () => {
     const lightRadio = screen.getByRole("radio", { name: "Light", checked: true });
     expect(lightRadio).toHaveAttribute("type", "radio");
     expect(lightRadio.nextElementSibling).toHaveClass("shadow-neu-inset-sm");
+    expect(lightRadio.nextElementSibling?.querySelector(".lucide-check")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Dark" })).toHaveClass("cursor-pointer");
+
+    await userEvent.tab();
+    expect(lightRadio).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Light");
+    await userEvent.keyboard("{Escape}");
+    expect(lightRadio).toHaveFocus();
   });
 
   it("enables the global color transition for 800ms after a theme change", () => {

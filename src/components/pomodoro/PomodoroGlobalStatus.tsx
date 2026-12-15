@@ -1,8 +1,9 @@
 "use client";
 
-import { AlertTriangle, CirclePause, Timer } from "lucide-react";
+import { AlertTriangle, CirclePause, CirclePlay, Coffee, Timer } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { StyledLink } from "@/components/ui/styled-link";
+import { Tooltip } from "@/components/ui/tooltip";
 import { usePomodoroState } from "@/providers/PomodoroProvider";
 import { cn } from "@/lib/utils";
 import { formatMs, phaseLabel } from "@/utils/timeUtils";
@@ -24,52 +25,53 @@ export default function PomodoroGlobalStatus({
     (item) => item.status === "failed" || item.status === "conflict"
   );
   const hasError = Boolean(storageError || hasSyncError);
-  const phaseIconClassName = state.phase === "focus" ? "text-destructive!" : "text-status-success!";
+  const phase = phaseLabel(state);
+  const StatusIcon = !isActive
+    ? Timer
+    : state.run === "paused"
+      ? CirclePause
+      : state.phase === "focus"
+        ? CirclePlay
+        : Coffee;
   const statusText =
     lifecycle === "hydrating"
       ? "番茄钟状态恢复中"
       : state.run === "paused"
-        ? `${phaseLabel(state)}已暂停，剩余 ${formatMs(state.remainingMs)}`
+        ? `${phase}已暂停，剩余 ${formatMs(state.remainingMs)}`
         : state.run === "running"
-          ? `${phaseLabel(state)}，剩余 ${formatMs(state.remainingMs)}`
+          ? `${phase}，剩余 ${formatMs(state.remainingMs)}`
           : "打开番茄钟";
+  const label = hasError ? `${statusText}，有需要处理的同步问题` : statusText;
 
   return (
-    <StyledLink
-      size="lg"
-      href="/tomato"
-      prefetch={prefetch}
-      aria-label={hasError ? `${statusText}，有需要处理的同步问题` : statusText}
-      className={cn(
-        "relative mr-4 text-pomodoro! no-underline hover:bg-pomodoro/10! hover:no-underline",
-        className
-      )}
-    >
-      {state.run === "paused" && lifecycle === "ready" ? (
-        <CirclePause aria-hidden="true" className={phaseIconClassName} size="18" />
-      ) : (
-        <Timer aria-hidden="true" className={phaseIconClassName} size="18" />
-      )}
-      {isActive ? (
-        <span className="hidden items-center gap-2 whitespace-nowrap xl:flex @max-[72rem]:hidden">
-          <time
-            className="font-mono text-lg"
-            dateTime={`PT${Math.ceil(state.remainingMs / 1000)}S`}
-          >
-            {formatMs(state.remainingMs)}
-          </time>
-          {state.run === "paused" ? <span>已暂停</span> : null}
-        </span>
-      ) : null}
-      {hasError ? (
-        <span
-          className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-destructive text-white"
-          title="番茄钟有需要处理的同步问题"
-        >
-          <AlertTriangle aria-hidden="true" size={14} />
-          <span className="sr-only">有需要处理的同步问题</span>
-        </span>
-      ) : null}
-    </StyledLink>
+    <Tooltip content={label}>
+      <StyledLink
+        size="lg"
+        href="/tomato"
+        prefetch={prefetch}
+        aria-label={label}
+        className={cn("relative mr-4 no-underline hover:no-underline", className)}
+      >
+        <StatusIcon aria-hidden="true" />
+        {isActive ? (
+          <span className="hidden items-center gap-2 whitespace-nowrap @min-[72rem]:flex">
+            <span>{phase}</span>
+            <time
+              className="font-mono text-lg"
+              dateTime={`PT${Math.ceil(state.remainingMs / 1000)}S`}
+            >
+              {formatMs(state.remainingMs)}
+            </time>
+            {state.run === "paused" ? <span>已暂停</span> : null}
+          </span>
+        ) : null}
+        {hasError ? (
+          <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-status-error text-status-error-fg">
+            <AlertTriangle aria-hidden="true" />
+            <span className="sr-only">有需要处理的同步问题</span>
+          </span>
+        ) : null}
+      </StyledLink>
+    </Tooltip>
   );
 }

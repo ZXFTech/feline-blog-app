@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Content from "@/components/Content";
 import { NeuSurface } from "@/components/ui/neu-surface";
+import { buttonVariants } from "@/components/ui/button";
 import { getTomatoHistory } from "@/db/tomatoActions";
 import {
   usePomodoroActions,
@@ -340,6 +341,9 @@ export function Pomodoro() {
               请先登录
             </h1>
             <p className="mt-2">番茄钟会按账号隔离计时与历史。</p>
+            <a href="/login?returnTo=%2Ftomato" className={buttonVariants({ variant: "primary", className: "mt-4" })}>
+              前往登录
+            </a>
           </NeuSurface>
         </main>
       </Content>

@@ -967,31 +967,40 @@ html[dir="rtl"],
     padding-top: 0;
   }
 }
+.home-clock {
+  --flip-clock-face-size: min(50px, 11.5cqi);
+  --flip-clock-digit-width: min(48px, 11cqi);
+  --flip-clock-gap: min(12px, 2.2cqi);
+  --flip-clock-date-size: min(30px, 8cqi);
+  --flip-clock-separator-size: min(36px, 8cqi);
+  --flip-clock-separator-margin: min(4px, 0.8cqi);
+}
+
 .flip-clock {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--flip-clock-gap, 12px);
   margin-bottom: 12px;
-  font-size: 50px;
-  line-height: 50px;
+  font-size: var(--flip-clock-face-size, 50px);
+  line-height: var(--flip-clock-face-size, 50px);
 }
 
 .flip-clock.year-part {
-  font-size: 30px;
+  font-size: var(--flip-clock-date-size, 30px);
   font-weight: 600;
   gap: 2px;
 }
 
-.separator {
-  font-size: 36px;
-  margin: 0 4px;
+.flip-clock .separator {
+  font-size: var(--flip-clock-separator-size, 36px);
+  margin-inline: var(--flip-clock-separator-margin, 4px);
 }
 
 .flip-digit {
   position: relative;
-  width: 48px;
-  height: 50px;
+  width: var(--flip-clock-digit-width, 48px);
+  height: var(--flip-clock-face-size, 50px);
   perspective: 600px;
   overflow: hidden;
   padding: 0;
@@ -1019,7 +1028,7 @@ html[dir="rtl"],
 .flip-digit .bottom {
   position: absolute;
   width: 100%;
-  height: 25px;
+  height: 50%;
   overflow: hidden;
   display: flex;
   justify-content: center;
@@ -1058,17 +1067,19 @@ html[dir="rtl"],
   transform: rotateX(180deg);
 }
 
-.flip-digit.flip .top {
-  animation: flipTop 0.382s ease-out;
-}
-
 .flip-digit .bottom {
   transform-origin: top center;
   backface-visibility: hidden;
 }
 
-.flip-digit.flip .bottom {
-  animation: flipBottom 0.382s ease-out;
+@media (prefers-reduced-motion: no-preference) {
+  .flip-digit.flip .top {
+    animation: flipTop 0.382s ease-out;
+  }
+
+  .flip-digit.flip .bottom {
+    animation: flipBottom 0.382s ease-out;
+  }
 }
 
 @keyframes flipTop {
@@ -1383,14 +1394,6 @@ html[dir="rtl"],
   }
 }
 
-.uni-app-color {
-  color: #2a9938;
-}
-
-.vue-color {
-  color: #35495e;
-}
-
 @keyframes blink {
   50% {
     opacity: 0;
@@ -1500,6 +1503,6 @@ body:has(.blog-editor-fullscreen) [data-slot="alert-dialog-content"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .blog-editor-panes[data-preview="true"] .blog-editor-input {
-    display: block;
+    display: flex;
   }
 }

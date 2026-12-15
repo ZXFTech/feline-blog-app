@@ -4,26 +4,25 @@ import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "@/components/ProMessage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NeuPanel } from "@/components/ui/neu-panel";
 import { Textarea } from "@/components/ui/textarea";
 import { savePrompt } from "@/db/promptAction";
 import type { ActionFailure } from "@/lib/server/actionResult";
 
 type Prompt = { id: string; content: string };
 type MidjourneyEntry = { id?: unknown; prompt?: { decodedPrompt?: { content?: unknown }[] } };
-type ParsedPrompts = { prompts: Prompt[]; error: string | null };
+type ParsedPrompts = { prompts: Prompt[]; skipped: number; error: string | null };
 
 function parsePrompts(value: string): ParsedPrompts {
-  if (!value.trim()) return { prompts: [], error: null };
+  if (!value.trim()) return { prompts: [], skipped: 0, error: null };
 
   let entries: unknown;
   try {
     entries = JSON.parse(value);
   } catch {
-    return { prompts: [], error: "请输入有效的 JSON。" };
+    return { prompts: [], skipped: 0, error: "请输入有效的 JSON。" };
   }
   if (!Array.isArray(entries)) {
-    return { prompts: [], error: "请输入 Midjourney 记录数组。" };
+    return { prompts: [], skipped: 0, error: "请输入 Midjourney 记录数组。" };
   }
 
   const prompts: Prompt[] = [];
@@ -31,11 +30,11 @@ function parsePrompts(value: string): ParsedPrompts {
     const id = entry?.id;
     const content = entry?.prompt?.decodedPrompt?.[0]?.content;
     if (typeof id !== "string" || !id.trim() || typeof content !== "string") {
-      return { prompts: [], error: "记录需要包含来源 ID 和提示词内容。" };
+      return { prompts: [], skipped: 0, error: "记录需要包含来源 ID 和提示词内容。" };
     }
     if (content.length > 150) prompts.push({ id, content });
   }
-  return { prompts, error: null };
+  return { prompts, skipped: entries.length - prompts.length, error: null };
 }
 
 export function Formatter({ saveAccess }: { saveAccess: ActionFailure | null }) {
@@ -48,7 +47,7 @@ export function Formatter({ saveAccess }: { saveAccess: ActionFailure | null }) 
   const [markTouched, setMarkTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const { prompts, error } = useMemo(() => parsePrompts(value), [value]);
+  const { prompts, skipped, error } = useMemo(() => parsePrompts(value), [value]);
   const category = mark.trim();
   const markError = markTouched && !category;
   const canSave = !saveAccess && !error && prompts.length > 0 && !!category;
@@ -76,7 +75,7 @@ export function Formatter({ saveAccess }: { saveAccess: ActionFailure | null }) 
 
   return (
     <main className="p-[var(--spacing-panel-inset-default)]">
-      <NeuPanel>
+      <div className="flex min-w-0 flex-col gap-[var(--spacing-panel-gap-default)] p-[var(--spacing-panel-inset-default)]">
         <h1 className="text-xl font-semibold">提示词格式化</h1>
         <form onSubmit={handleSave} aria-busy={saving} className="flex min-w-0 flex-col gap-3">
           <div>
@@ -157,6 +156,18 @@ export function Formatter({ saveAccess }: { saveAccess: ActionFailure | null }) 
           <h2 id={`${inputId}-results`} className="font-semibold">
             列表
           </h2>
+          <p role="status">
+            {error ? null : !value.trim() ? (
+              "粘贴 JSON 后可查看提示词。"
+            ) : (
+              <>
+                {prompts.length
+                  ? `找到 ${prompts.length} 条提示词。`
+                  : "没有超过 150 个字符的提示词。"}
+                {skipped ? `已跳过 ${skipped} 条不超过 150 个字符的记录。` : null}
+              </>
+            )}
+          </p>
           {prompts.length ? (
             <ul className="mt-2 space-y-2">
               {prompts.map((item, index) => (
@@ -166,13 +177,9 @@ export function Formatter({ saveAccess }: { saveAccess: ActionFailure | null }) 
                 </li>
               ))}
             </ul>
-          ) : !error ? (
-            <p role="status">
-              {value.trim() ? "没有超过 150 个字符的提示词。" : "粘贴 JSON 后可查看提示词。"}
-            </p>
           ) : null}
         </section>
-      </NeuPanel>
+      </div>
     </main>
   );
 }

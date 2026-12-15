@@ -162,6 +162,10 @@ describe("Pomodoro workspace", () => {
     render(<Pomodoro />);
 
     expect(screen.getByRole("alert")).toHaveTextContent("请先登录");
+    expect(screen.getByRole("link", { name: "前往登录" })).toHaveAttribute(
+      "href",
+      "/login?returnTo=%2Ftomato"
+    );
     expect(screen.queryByLabelText("history surface")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("operation surface")).not.toBeInTheDocument();
     expect(mocks.getTomatoHistory).not.toHaveBeenCalled();

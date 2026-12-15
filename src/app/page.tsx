@@ -1,14 +1,13 @@
-"use client";
-
 import FlipClock from "@/components/Clock/FlipClock";
 import Content from "@/components/Content";
 
 export default function Home() {
   return (
     <Content>
-      <div className="flex flex-col items-center justify-center h-full ">
+      <main className="home-clock flex h-full w-full flex-col items-center justify-center">
+        <h1 className="sr-only">时钟</h1>
         <FlipClock />
-      </div>
+      </main>
     </Content>
   );
 }

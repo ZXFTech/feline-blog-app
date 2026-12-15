@@ -41,8 +41,8 @@ describe("PomodoroGlobalStatus", () => {
       "/tomato"
     );
     expect(screen.getByText("01:05")).toBeInTheDocument();
-    expect(screen.queryByText("专注")).not.toBeInTheDocument();
-    expect(container.querySelector(".lucide-timer")).toHaveClass("text-destructive!");
+    expect(screen.getByText("专注")).toBeInTheDocument();
+    expect(container.querySelector(".lucide-circle-play")).toBeInTheDocument();
   });
 
   it("AC-4 does not duplicate the status on the tomato page", () => {
@@ -77,17 +77,22 @@ describe("PomodoroGlobalStatus", () => {
     expect(screen.getByText("已暂停")).toBeVisible();
   });
 
-  it("uses the success colour for a break icon", () => {
+  it("distinguishes a break from an idle timer by shape and uses the theme control foreground", () => {
+    const { container, rerender } = render(<PomodoroGlobalStatus />);
+    expect(container.querySelector(".lucide-timer")).toBeInTheDocument();
+
     mocks.value = {
       ...mocks.value,
       state: { ...initialState, phase: "short_break", run: "running", remainingMs: 300_000 },
     };
 
-    const { container } = render(<PomodoroGlobalStatus />);
+    rerender(<PomodoroGlobalStatus />);
 
     expect(screen.getByText("05:00")).toBeInTheDocument();
-    expect(screen.queryByText("短休息")).not.toBeInTheDocument();
-    expect(container.querySelector(".lucide-timer")).toHaveClass("text-status-success!");
+    expect(screen.getByText("短休息")).toBeInTheDocument();
+    expect(container.querySelector(".lucide-coffee")).toBeInTheDocument();
+    expect(container.querySelector(".lucide-timer")).not.toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveClass("text-secondary-foreground");
   });
 
   it("AC-9 announces storage problems and keeps the recovery link", () => {

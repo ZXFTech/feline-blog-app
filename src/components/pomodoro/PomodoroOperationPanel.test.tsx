@@ -74,20 +74,6 @@ describe("PomodoroOperationPanel", () => {
     expect(screen.getByText(reason)).toBeVisible();
   });
 
-  it("AC-11 shows conflict values and adopts the server record", async () => {
-    const user = userEvent.setup();
-    const onAdoptServer = vi.fn();
-    render(
-      <PomodoroOperationPanel {...baseProps} conflicts={[conflict]} onAdoptServer={onAdoptServer} />
-    );
-
-    expect(screen.getByText(/本地/)).toHaveTextContent("FOCUS");
-    expect(screen.getByText(/本地/)).toHaveTextContent("SHORT");
-    await user.click(screen.getByRole("button", { name: "采用服务端记录" }));
-
-    expect(onAdoptServer).toHaveBeenCalledWith("event-1");
-  });
-
   it("uses the synchronization button's loading state and keeps its action label", () => {
     render(<PomodoroOperationPanel {...baseProps} isSyncing />);
 
@@ -95,6 +81,20 @@ describe("PomodoroOperationPanel", () => {
     expect(retryButton).toBeDisabled();
     expect(retryButton).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByText("正在同步")).not.toBeInTheDocument();
+  });
+
+  it("AC-11 shows conflict values and adopts the server record", async () => {
+    const user = userEvent.setup();
+    const onAdoptServer = vi.fn();
+    render(
+      <PomodoroOperationPanel {...baseProps} conflicts={[conflict]} onAdoptServer={onAdoptServer} />
+    );
+
+    expect(screen.getByText(/本地/)).toHaveTextContent("专注");
+    expect(screen.getByText(/本地/)).toHaveTextContent("短休息");
+    await user.click(screen.getByRole("button", { name: "采用服务端记录" }));
+
+    expect(onAdoptServer).toHaveBeenCalledWith("event-1");
   });
 
   it("AC-11 disables adoption when the server record is unavailable", () => {

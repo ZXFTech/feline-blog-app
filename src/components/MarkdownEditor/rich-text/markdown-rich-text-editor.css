@@ -1,0 +1,173 @@
+.markdown-rich-text-editor {
+  --crepe-color-surface: var(--popover, #fff);
+  --crepe-color-on-surface: var(--popover-foreground, #24292f);
+  --crepe-color-outline: var(--muted-foreground, #59636e);
+  --crepe-color-primary: color-mix(in oklab, var(--primary) 52%, var(--popover-foreground));
+  --crepe-color-hover: color-mix(in oklab, var(--popover-foreground) 10%, var(--popover));
+  --crepe-color-selected: var(--muted, #eaeef2);
+  --crepe-shadow-1: var(--shadow-neu-raised-sm);
+  --crepe-shadow-2: var(--shadow-neu-raised);
+  --crepe-font-default: var(--font-sans, sans-serif);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100%;
+  width: 100%;
+}
+
+.markdown-rich-text-editor > div,
+.markdown-rich-text-editor .milkdown {
+  display: flex;
+  flex: 1 0 auto;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar {
+  --crepe-format-control-size: calc(var(--spacing, 0.25rem) * 7);
+  --crepe-format-icon-size: calc(var(--spacing, 0.25rem) * 4);
+  min-height: 0;
+  padding: 0 calc(var(--spacing, 0.25rem) * 2);
+  border-block-end-color: var(--border, #d0d7de);
+}
+
+.markdown-rich-text-editor
+  .milkdown
+  .milkdown-top-bar
+  :is(.top-bar-item, .top-bar-heading-selector) {
+  margin: var(--spacing, 0.25rem) calc(var(--spacing, 0.25rem) / 2);
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-item {
+  width: var(--crepe-format-control-size);
+  height: var(--crepe-format-control-size);
+  border-radius: var(--radius-md, 0.4rem);
+  padding: var(--spacing, 0.25rem);
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-item svg {
+  width: var(--crepe-format-icon-size);
+  height: var(--crepe-format-icon-size);
+}
+
+.markdown-rich-text-editor
+  .milkdown
+  .milkdown-top-bar
+  :is(
+    .top-bar-item[aria-pressed="true"],
+    .top-bar-heading-button[aria-expanded="true"],
+    .top-bar-heading-option.active
+  ) {
+  background-color: var(--crepe-color-selected);
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-divider {
+  width: 1px;
+  min-width: 1px;
+  height: var(--crepe-format-icon-size);
+  margin: 0 var(--spacing, 0.25rem);
+  background-color: var(--border, #d0d7de);
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-divider[data-crepe-format-wrap] {
+  flex-basis: calc(100% - var(--spacing, 0.25rem) * 2);
+  height: 0;
+  background-color: transparent;
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-heading-selector {
+  padding: 0;
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-heading-button {
+  height: var(--crepe-format-control-size);
+  border-radius: var(--radius-md, 0.4rem);
+  gap: var(--spacing, 0.25rem);
+  padding: 0 calc(var(--spacing, 0.25rem) * 1.5);
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-heading-label {
+  min-width: 4em;
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--text-xs--line-height, 1rem);
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-chevron,
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-chevron svg {
+  width: var(--crepe-format-icon-size);
+  height: var(--crepe-format-icon-size);
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-heading-dropdown {
+  min-width: calc(var(--spacing, 0.25rem) * 34);
+  border-radius: var(--radius-md, 0.4rem);
+  padding: var(--spacing, 0.25rem);
+}
+
+.markdown-rich-text-editor .milkdown .milkdown-top-bar .top-bar-heading-option {
+  padding: calc(var(--spacing, 0.25rem) * 1.5) calc(var(--spacing, 0.25rem) * 2);
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--text-xs--line-height, 1rem);
+}
+
+.markdown-rich-text-editor .milkdown-top-bar button:focus-visible {
+  outline: 2px solid var(--ring, #0969da);
+  outline-offset: -2px;
+}
+
+:where(.markdown-rich-text-editor .ProseMirror) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: calc(var(--spacing, 0.25rem) * 5) calc(var(--spacing, 0.25rem) * 4)
+    calc(var(--spacing, 0.25rem) * 6);
+  color: var(--foreground, #24292f);
+  font-size: var(--text-sm, 0.875rem);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+:where(.markdown-rich-text-editor .ProseMirror > :first-child) {
+  margin-block-start: 0;
+}
+
+:where(.markdown-rich-text-editor .markdown-inert-link) {
+  color: var(--primary-text, var(--primary, #0969da));
+  text-decoration: underline dotted;
+}
+
+.markdown-rich-text-editor .ProseMirror {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
+.markdown-rich-text-editor .ProseMirror:focus-visible {
+  outline: 2px solid var(--crepe-color-primary);
+  outline-offset: -2px;
+}
+
+.markdown-rich-text-editor .ProseMirror pre {
+  margin-block: calc(var(--spacing, 0.25rem) * 2);
+  padding: calc(var(--spacing, 0.25rem) * 2);
+  background: var(--markdown-block-surface, var(--muted, #f3f4f6));
+  overflow-x: auto;
+}
+
+.markdown-rich-text-editor .ProseMirror table {
+  width: 100%;
+}
+
+.markdown-toolbar-tooltip {
+  position: fixed;
+  z-index: 1001;
+  box-sizing: border-box;
+  max-inline-size: calc(100vw - 8px);
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--markdown-tooltip-background, #fff);
+  color: var(--markdown-tooltip-foreground, #24292f);
+  box-shadow: var(--markdown-tooltip-shadow);
+  font: 0.75rem/1rem var(--font-sans, sans-serif);
+  pointer-events: none;
+}

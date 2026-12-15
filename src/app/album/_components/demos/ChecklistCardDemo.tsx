@@ -21,6 +21,8 @@ const stateScenarios = [
 
 export default function ChecklistCardDemo({ compact = false }: DemoProps) {
   const [visible, setVisible] = useState(true);
+  const [batchMode, setBatchMode] = useState(false);
+  const [selected, setSelected] = useState(false);
   const [message, setMessage] = useState("尚未操作样例");
 
   const report = (action: string, checklist: Checklist) => {
@@ -29,6 +31,8 @@ export default function ChecklistCardDemo({ compact = false }: DemoProps) {
 
   const reset = () => {
     setVisible(true);
+    setBatchMode(false);
+    setSelected(false);
     setMessage("已恢复默认样例");
   };
 
@@ -87,6 +91,15 @@ export default function ChecklistCardDemo({ compact = false }: DemoProps) {
               <ChecklistCard
                 checklist={checklistFixtures.partial}
                 size="md"
+                batchSelection={
+                  batchMode
+                    ? {
+                        selected,
+                        disabled: false,
+                        onToggle: () => setSelected((current) => !current),
+                      }
+                    : undefined
+                }
                 onOpenDetail={(checklist) => report("查看详情", checklist)}
                 onEdit={(checklist) => report("编辑", checklist)}
                 onDelete={(checklist) => {
@@ -104,6 +117,17 @@ export default function ChecklistCardDemo({ compact = false }: DemoProps) {
               <p aria-live="polite" className="text-sm text-muted-foreground">
                 {message}
               </p>
+              {visible ? (
+                <Button
+                  aria-pressed={batchMode}
+                  onClick={() => {
+                    setBatchMode((current) => !current);
+                    setSelected(false);
+                  }}
+                >
+                  批量管理
+                </Button>
+              ) : null}
               <Button className="min-h-11" materialIcon="restart_alt" onClick={reset}>
                 恢复默认样例
               </Button>

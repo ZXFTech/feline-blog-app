@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Search } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { AlbumDemoSkeleton } from "@/app/album/_components/AlbumLoading";
 import { DemoErrorBoundary } from "@/app/album/_components/DemoErrorBoundary";
@@ -19,7 +20,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { LoadingStatus } from "@/components/ui/skeleton";
-import { NeuPanel } from "@/components/ui/neu-panel";
 import { THEMES, themeAttributes } from "@/lib/design-theme";
 import { cn } from "@/lib/utils";
 
@@ -80,7 +80,10 @@ function DemoLoadFailure({
   onRetry: () => void;
 }) {
   return (
-    <NeuPanel className="items-start" elevation="inset" role="alert">
+    <div
+      role="alert"
+      className="flex flex-col items-start gap-[var(--spacing-panel-gap-default)] p-[var(--spacing-panel-inset-default)]"
+    >
       <h3 className="font-semibold text-destructive">演示加载失败</h3>
       <p className="text-sm text-muted-foreground">
         {componentName} 暂时无法加载。目录仍可使用，你可以开始一次新的加载尝试。
@@ -88,7 +91,7 @@ function DemoLoadFailure({
       <Button className="min-h-11 min-w-11" variant="primary" onClick={onRetry}>
         重新加载
       </Button>
-    </NeuPanel>
+    </div>
   );
 }
 
@@ -98,21 +101,18 @@ function CatalogNavigation({
   selectedSlug,
   idPrefix,
   onQueryChange,
-  onSelect,
+  entryHref,
+  onNavigate,
 }: {
   entries: readonly CatalogEntry[];
   query: string;
   selectedSlug: string;
   idPrefix: string;
   onQueryChange: (value: string) => void;
-  onSelect: (entry: CatalogEntry) => void;
+  entryHref: (slug: string) => string;
+  onNavigate?: () => void;
 }) {
   const results = searchCatalog(query, entries);
-  const ready = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false
-  );
 
   return (
     <div className="space-y-5 p-1">
@@ -150,15 +150,16 @@ function CatalogNavigation({
                   const selected = entry.slug === selectedSlug;
                   return (
                     <li key={entry.slug}>
-                      <button
-                        type="button"
-                        disabled={!ready}
+                      <Link
+                        href={entryHref(entry.slug)}
+                        scroll={false}
+                        prefetch={false}
                         aria-current={selected ? "page" : undefined}
                         className={cn(
                           "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm outline-none transition-shadow motion-reduce:transition-none hover:shadow-neu-inset-sm focus-visible:ring-2 focus-visible:ring-primary/50",
                           selected && "bg-background font-semibold shadow-neu-inset-sm"
                         )}
-                        onClick={() => onSelect(entry)}
+                        onNavigate={onNavigate}
                       >
                         <span className="min-w-0">
                           <span>{entry.nameZh}</span>
@@ -172,7 +173,7 @@ function CatalogNavigation({
                             title="待接入"
                           />
                         ) : null}
-                      </button>
+                      </Link>
                     </li>
                   );
                 })}
@@ -181,20 +182,19 @@ function CatalogNavigation({
           );
         })
       ) : (
-        <NeuPanel elevation="inset">
-          <p className="text-sm text-muted-foreground">
-            没有匹配的组件。试试“按钮”“表单”或“card”。
-          </p>
-        </NeuPanel>
+        <p className="p-[var(--spacing-panel-inset-default)] text-sm text-muted-foreground">
+          没有匹配的组件。试试“按钮”“表单”或“card”。
+        </p>
       )}
     </div>
   );
 }
 
 export function AlbumShowcase({ entries = catalogEntries }: { entries?: readonly CatalogEntry[] }) {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const mobileCatalog = useRef<HTMLDetailsElement>(null);
+  const mobileCatalogSummary = useRef<HTMLElement>(null);
   const requestedSlug = searchParams.get("component");
   const requestedEntry = getCatalogEntry(requestedSlug, entries);
   const selectedEntry = requestedEntry ?? getCatalogEntry(DEFAULT_COMPONENT, entries) ?? entries[0];
@@ -214,14 +214,15 @@ export function AlbumShowcase({ entries = catalogEntries }: { entries?: readonly
         )
       : undefined;
 
-  const selectEntry = useCallback(
-    (entry: CatalogEntry) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("component", entry.slug);
-      router.push(`${pathname}?${params.toString()}`, { scroll: false });
-    },
-    [pathname, router, searchParams]
-  );
+  const entryHref = (slug: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("component", slug);
+    return `${pathname}?${params.toString()}`;
+  };
+  const closeMobileCatalog = () => {
+    if (mobileCatalog.current) mobileCatalog.current.open = false;
+    mobileCatalogSummary.current?.focus();
+  };
 
   const retry = () => setRetryKey((value) => value + 1);
   const resetKey = `${selectedEntry.slug}-${retryKey}-${sampleKey}`;
@@ -241,21 +242,25 @@ export function AlbumShowcase({ entries = catalogEntries }: { entries?: readonly
         </p>
       </header>
 
-      <details className="mb-5 lg:hidden">
-        <summary className="flex min-h-11 cursor-pointer items-center justify-between rounded-lg bg-background px-4 py-3 font-semibold shadow-neu-raised-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+      <details ref={mobileCatalog} className="mb-5 lg:hidden">
+        <summary
+          ref={mobileCatalogSummary}
+          className="flex min-h-11 cursor-pointer items-center justify-between rounded-lg bg-background px-4 py-3 font-semibold shadow-neu-raised-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        >
           选择组件{" "}
           <span className="text-sm font-normal text-muted-foreground">{selectedEntry.nameZh}</span>
         </summary>
-        <NeuPanel className="mt-3 max-h-[60vh] overflow-y-auto" elevation="inset">
+        <div className="mt-3 max-h-[60vh] overflow-y-auto p-[var(--spacing-panel-inset-default)]">
           <CatalogNavigation
             entries={entries}
             idPrefix="mobile-catalog"
             query={query}
             selectedSlug={selectedEntry.slug}
             onQueryChange={setQuery}
-            onSelect={selectEntry}
+            entryHref={entryHref}
+            onNavigate={closeMobileCatalog}
           />
-        </NeuPanel>
+        </div>
       </details>
 
       <div className="grid items-start gap-8 lg:grid-cols-[18rem_minmax(0,1fr)]">
@@ -269,19 +274,15 @@ export function AlbumShowcase({ entries = catalogEntries }: { entries?: readonly
             query={query}
             selectedSlug={selectedEntry.slug}
             onQueryChange={setQuery}
-            onSelect={selectEntry}
+            entryHref={entryHref}
           />
         </aside>
 
         <article className="min-w-0 space-y-8">
           {!requestedEntry && requestedSlug ? (
-            <NeuPanel
-              role="status"
-              className="border border-status-warning/30 text-sm"
-              elevation="inset"
-            >
+            <p role="status" className="wrap-anywhere p-[var(--spacing-panel-inset-default)] text-sm">
               未找到 “{requestedSlug}”，已展示默认的 Button。URL 保持不变，便于排查无效链接。
-            </NeuPanel>
+            </p>
           ) : null}
           <section className="space-y-4" aria-labelledby="component-title">
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -311,7 +312,7 @@ export function AlbumShowcase({ entries = catalogEntries }: { entries?: readonly
                 </Button>
               ) : null}
             </div>
-            <NeuPanel className="grid gap-4 text-sm sm:grid-cols-2" elevation="inset">
+            <div className="grid gap-4 p-[var(--spacing-panel-inset-default)] text-sm sm:grid-cols-2">
               <div>
                 <h3 className="mb-1 font-semibold">适用场景</h3>
                 <p className="text-muted-foreground">{selectedEntry.useCases.join(" · ")}</p>
@@ -337,11 +338,11 @@ export function AlbumShowcase({ entries = catalogEntries }: { entries?: readonly
                   ].join(" · ")}
                 </p>
               </div>
-            </NeuPanel>
+            </div>
           </section>
 
           {selectedEntry.status === "pending" ? (
-            <NeuPanel className="gap-4" elevation="inset">
+            <div className="space-y-4 p-[var(--spacing-panel-inset-default)]">
               <div>
                 <h3 className="font-semibold">为什么暂不可演示</h3>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
@@ -354,7 +355,7 @@ export function AlbumShowcase({ entries = catalogEntries }: { entries?: readonly
                   {selectedEntry.integrationNeeds}
                 </p>
               </div>
-            </NeuPanel>
+            </div>
           ) : demoState?.status === "loading" ? (
             <DemoLoading />
           ) : demoState?.status === "error" ? (

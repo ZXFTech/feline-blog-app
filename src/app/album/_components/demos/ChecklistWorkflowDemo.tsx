@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { DemoProps } from "@/app/album/_components/catalog";
 import { ComponentDemoGroup, DemoSection } from "@/app/album/_components/demos/DemoSection";
@@ -9,6 +9,7 @@ import {
   checklistFormFixtures,
 } from "@/app/album/_components/fixtures/checklist";
 import { ChecklistDetailDialog } from "@/components/Checklist/ChecklistDetailDialog";
+import { ChecklistDeleteDialog } from "@/components/Checklist/ChecklistDeleteDialog";
 import { ChecklistForm, type ChecklistFormValues } from "@/components/Checklist/ChecklistForm";
 import { ChecklistItemCard } from "@/components/Checklist/ChecklistItemCard";
 import { ChecklistItemDetailDialog } from "@/components/Checklist/ChecklistItemDetailDialog";
@@ -33,6 +34,9 @@ export default function ChecklistWorkflowDemo({ compact = false }: DemoProps) {
   const [itemManagement, setItemManagement] = useState(false);
   const [itemVisible, setItemVisible] = useState(true);
   const [itemMessage, setItemMessage] = useState("尚未操作样例");
+  const [itemDeleteOpen, setItemDeleteOpen] = useState(false);
+  const itemDeleteTrigger = useRef<HTMLButtonElement>(null);
+  const itemRestoreTrigger = useRef<HTMLButtonElement>(null);
   const [formMode, setFormMode] = useState<FormMode>("create");
   const [formRevision, setFormRevision] = useState(0);
   const [formMessage, setFormMessage] = useState("表单尚未提交");
@@ -159,10 +163,8 @@ export default function ChecklistWorkflowDemo({ compact = false }: DemoProps) {
                     setSelectedItem(item);
                     setItemEditOpen(true);
                   }}
-                  onDelete={(item) => {
-                    setItemVisible(false);
-                    setItemMessage(`已从本地沙盒删除：${item.label}`);
-                  }}
+                  deleteButtonRef={itemDeleteTrigger}
+                  onDelete={() => setItemDeleteOpen(true)}
                 />
               </div>
             ) : (
@@ -176,6 +178,7 @@ export default function ChecklistWorkflowDemo({ compact = false }: DemoProps) {
                 {itemMessage}
               </p>
               <Button
+                ref={itemRestoreTrigger}
                 aria-label="恢复清单项"
                 className="min-h-11"
                 materialIcon="restart_alt"
@@ -294,6 +297,18 @@ export default function ChecklistWorkflowDemo({ compact = false }: DemoProps) {
         onItemDetail={openItemDetail}
         onToggleItem={toggleDialogItem}
       />
+      <ChecklistDeleteDialog
+        open={itemDeleteOpen}
+        title="删除样例清单项？"
+        onClose={() => setItemDeleteOpen(false)}
+        onConfirm={async () => {
+          setItemVisible(false);
+          setItemMessage(`已从本地沙盒删除：${sandboxItem.label}`);
+        }}
+        returnFocus={() => (itemDeleteTrigger.current ?? itemRestoreTrigger.current)?.focus()}
+      >
+        仅从当前演示移除这一项。
+      </ChecklistDeleteDialog>
       <ChecklistItemEditDialog
         open={itemCreateOpen}
         mode="create"

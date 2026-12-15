@@ -189,7 +189,7 @@ const pendingFamilies: ReadonlyArray<readonly [string, string, string, string, C
       "utilities",
       "辅助组件",
       "Floating / ToggleSwitch",
-      "Floating/index.tsx|ToggleSwitch/index.tsx|ColorPanel/index.tsx|InfinityScrollBar/index.tsx|TextGap/index.tsx|Portal/index.tsx|component-example.tsx",
+      "Floating/index.tsx|ToggleSwitch/index.tsx|InfinityScrollBar/index.tsx|TextGap/index.tsx|Portal/index.tsx|component-example.tsx",
       "data",
     ],
     [
@@ -396,6 +396,7 @@ export const catalogEntries: readonly CatalogEntry[] = [
         "ProMessage/index.tsx",
         "theme-switcher.tsx",
         "theme-provider.tsx",
+        "ui/tooltip.tsx",
       ],
       categoryId: "feedback",
       order: 10,
@@ -475,7 +476,7 @@ export const catalogEntries: readonly CatalogEntry[] = [
       capabilities: capability(
         ["sm", "md", "lg"],
         ["未完成", "部分完成", "全部完成", "已过期"],
-        ["默认", "查看详情", "编辑", "删除", "恢复"]
+        ["默认", "查看详情", "编辑", "删除", "恢复", "批量选择"]
       ),
     },
     () => import("@/app/album/_components/demos/ChecklistCardDemo")
@@ -576,25 +577,44 @@ export const catalogEntries: readonly CatalogEntry[] = [
       ...base,
       slug: "blog-editor",
       nameZh: "Blog 草稿与编辑器",
-      codeName: "BlogEditorSession / MarkdownEditor / BlogDraftsView",
+      codeName: "BlogEditorSession / MarkdownEditor / BlogDraftsView / BlogManagementList",
       description:
-        "私有草稿状态、失败重试、冲突载入、预览、全屏及确认删除，使用固定本地快照与内存适配器。",
-      useCases: ["文章编辑", "私有草稿", "冲突恢复"],
+        "文章管理、私有草稿和编辑状态，使用固定本地快照与内存适配器。",
+      useCases: ["博客管理", "文章编辑", "私有草稿", "冲突恢复"],
       importPath: "@/components/BlogList/BlogEditorSession · @/components/BlogList/BlogDraftsView",
       sourceFiles: [
         "BlogList/BlogEditorSession.tsx",
         "BlogList/BlogDraftsView.tsx",
+        "BlogList/BlogDraftsTable.tsx",
+        "BlogList/BlogManagementList.tsx",
+        "BlogList/BlogManagementSearch.tsx",
+        "BlogList/BlogManagementPagination.tsx",
+        "ui/forai/list-filter-bar.tsx",
+        "ui/forai/data-table-pagination.tsx",
+        "ui/forai/pagination.tsx",
+        "ui/forai/button.tsx",
+        "ui/forai/button-variants.ts",
+        "ui/forai/input.tsx",
+        "ui/forai/tooltip.tsx",
+        "ui/table.tsx",
+        "ui/table-viewport.tsx",
         "BlogList/BlogDrafts.tsx",
         "BlogList/BlogEditorRecovery.tsx",
         "MarkdownEditor/index.tsx",
+        "MarkdownEditor/rich-text/index.ts",
+        "MarkdownEditor/rich-text/MarkdownRichTextEditor.tsx",
+        "MarkdownEditor/rich-text/MarkdownToolbarTooltip.tsx",
+        "MarkdownEditor/rich-text/crepe-formatting.ts",
+        "MarkdownEditor/rich-text/crepe-formatting-layout.ts",
         "TagEditor/index.tsx",
+        "ColorPanel/index.tsx",
       ],
       categoryId: "business",
       order: 40,
       keywords: ["blog", "编辑器", "草稿", "冲突", "保存", "全屏"],
       capabilities: capability(
         ["默认内边距"],
-        ["编辑与预览", "草稿列表"],
+        ["富文本与源码", "编辑与预览", "标签选色", "草稿列表", "博客管理"],
         ["未保存", "保存中", "已保存", "保存失败", "冲突", "结果不明", "确认删除", "空列表"]
       ),
     },
@@ -607,13 +627,19 @@ export const catalogEntries: readonly CatalogEntry[] = [
       nameZh: "账号登录与资料确认",
       codeName: "SDK Auth",
       description: "固定本地资料与按钮反馈，不调用认证服务或数据库。",
-      useCases: ["登录反馈", "邮箱确认", "退出未确认"],
+      useCases: ["账号资料", "登录反馈", "邮箱确认", "退出未确认"],
       importPath: "@/components/Auth/SdkAuth",
-      sourceFiles: ["Auth/SdkAuth.tsx", "Auth/ProfileSetupForm.tsx", "Auth/AuthFrame.tsx"],
+      sourceFiles: [
+        "Auth/SdkAuth.tsx",
+        "Auth/ProfileSetupForm.tsx",
+        "Auth/AuthFrame.tsx",
+        "Auth/AccountEntry.tsx",
+        "Auth/AccountDetails.tsx",
+      ],
       categoryId: "business",
       order: 80,
       keywords: ["账号", "认证", "SDK", "资料"],
-      capabilities: capability(["默认"], ["登录", "资料确认"], ["默认", "退出未确认"]),
+      capabilities: capability(["默认"], ["登录", "资料确认"], ["默认", "邮箱变化", "退出未确认"]),
     },
     () => import("@/app/album/_components/demos/SdkAuthDemo")
   ),
@@ -635,7 +661,7 @@ export const catalogEntries: readonly CatalogEntry[] = [
 ];
 
 export const excludedComponentSources = [
-  "AppStatus.tsx", // Route-level layout for loading and error states.
+  "AppStatus.tsx", // Route-level main content with live recovery links.
   "Logo/svg/index.ts",
   "Media/soundManager.ts",
   "ProMessage/assets.tsx",

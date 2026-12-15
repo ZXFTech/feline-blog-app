@@ -31,7 +31,7 @@ test.describe("Album 组件展示中心", () => {
     const controls = (await catalog.isVisible())
       ? [
           catalog.getByRole("textbox", { name: "搜索组件" }),
-          catalog.getByRole("button", { name: /按钮与链接操作Button/ }),
+          catalog.getByRole("link", { name: /按钮与链接操作Button/ }),
           resetButton,
         ]
       : [page.locator("details > summary"), resetButton];
@@ -80,14 +80,17 @@ test.describe("Album 组件展示中心", () => {
     const catalog = page.getByRole("complementary", { name: "组件目录" });
     if (await catalog.isVisible()) {
       await catalog.getByRole("textbox", { name: "搜索组件" }).fill("button");
-      await catalog.getByRole("button", { name: /按钮与链接操作Button/ }).click();
+      await catalog.getByRole("link", { name: /按钮与链接操作Button/ }).click();
     } else {
-      await page.locator("details").getByText("选择组件").click();
-      await page.locator("details").getByRole("textbox", { name: "搜索组件" }).fill("button");
-      await page
-        .locator("details")
-        .getByRole("button", { name: /按钮与链接操作Button/ })
-        .click();
+      const mobileCatalog = page.locator("details").filter({ hasText: "选择组件" });
+      const summary = mobileCatalog.locator("summary");
+      await summary.click();
+      await mobileCatalog.getByRole("textbox", { name: "搜索组件" }).fill("button");
+      const buttonLink = mobileCatalog.getByRole("link", { name: /按钮与链接操作Button/ });
+      await expect(buttonLink).toHaveAttribute("href", "/album?component=button&source=e2e");
+      await buttonLink.press("Enter");
+      await expect(buttonLink).toBeHidden();
+      await expect(summary).toBeFocused();
     }
 
     await expect(page).toHaveURL(/component=button/);
@@ -119,11 +122,14 @@ test.describe("Album 组件展示中心", () => {
       page.getByRole("heading", { level: 2, name: "按钮与链接操作", exact: true })
     ).toBeVisible();
 
-    await page.goto("/album?component=not-real");
+    await page.goto(`/album?component=${"x".repeat(160)}`);
     await expect(page.getByRole("status")).toContainText("已展示默认的 Button");
     await expect(
       page.getByRole("heading", { level: 2, name: "按钮与链接操作", exact: true })
     ).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      await page.evaluate(() => window.innerWidth)
+    );
   });
 
   test("待接入组件公开说明依赖边界", async ({ page }) => {
@@ -247,7 +253,7 @@ test.describe("Album 组件展示中心", () => {
     test.skip(isMobile, "移动端使用原生 details 披露控件，主流程已在移动端用例覆盖");
     await page.goto("/album?component=button");
     const catalog = page.getByRole("complementary", { name: "组件目录" });
-    const inputEntry = catalog.getByRole("button", { name: /输入、复选框与字段Input/ });
+    const inputEntry = catalog.getByRole("link", { name: /输入、复选框与字段Input/ });
     await expect(inputEntry).toBeEnabled();
     await inputEntry.focus();
     await expect(inputEntry).toBeFocused();

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AlbumShowcase } from "@/app/album/_components/AlbumShowcase";
@@ -7,13 +7,11 @@ import { getCatalogEntry, type ReadyCatalogEntry } from "@/app/album/_components
 
 const navigation = vi.hoisted(() => ({
   pathname: "/album",
-  push: vi.fn(),
   searchParams: new URLSearchParams(),
 }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
-  useRouter: () => ({ push: navigation.push }),
   useSearchParams: () => navigation.searchParams,
 }));
 
@@ -49,19 +47,18 @@ describe("AlbumShowcase", () => {
   beforeEach(() => {
     navigation.pathname = "/album";
     navigation.searchParams = new URLSearchParams();
-    navigation.push.mockReset();
     vi.restoreAllMocks();
   });
 
-  it("preserves unrelated query parameters when selecting a component", async () => {
+  it("preserves unrelated query parameters in component links", () => {
     navigation.searchParams = new URLSearchParams("component=button&source=verify");
     render(<AlbumShowcase />);
 
-    fireEvent.click(screen.getAllByRole("button", { name: /输入、复选框与字段/ })[0]);
-
-    expect(navigation.push).toHaveBeenCalledWith("/album?component=input-field&source=verify", {
-      scroll: false,
-    });
+    const catalog = within(screen.getByRole("complementary", { name: "组件目录" }));
+    expect(catalog.getByRole("link", { name: /输入、复选框与字段/ })).toHaveAttribute(
+      "href",
+      "/album?component=input-field&source=verify"
+    );
   });
 
   it("shows the default component for unknown slugs and preserves pending selection", () => {
@@ -89,7 +86,8 @@ describe("AlbumShowcase", () => {
     render(<AlbumShowcase entries={[readyEntry(loadDemo)]} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("演示加载失败");
-    expect(screen.getAllByRole("button", { name: /按钮与链接操作/ }).length).toBeGreaterThan(0);
+    const catalog = within(screen.getByRole("complementary", { name: "组件目录" }));
+    expect(catalog.getByRole("link", { name: /按钮与链接操作/ })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "重新加载" }));
     expect(await screen.findByRole("button", { name: "本地状态 0" })).toBeInTheDocument();

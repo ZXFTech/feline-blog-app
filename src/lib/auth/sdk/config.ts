@@ -37,7 +37,7 @@ export function getSdkConfiguration() {
 }
 export function getSdkDatabaseSchema() {
   const captured = getSnapshot();
-  return resolveDatabaseSchema(captured.selected.environment.runtimeEnvironment, captured.values);
+  return resolveDatabaseSchema(captured.selected, captured.values);
 }
 export function getSdkServerConfiguration() {
   const captured = getSnapshot();

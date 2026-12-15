@@ -18,6 +18,13 @@ it("keeps the verified local public namespace", () => {
   config.schema = "public";
   expect(applicationObject("users").sql).toBe('"public"."users"');
 });
+it("qualifies the setup lock and business tables in the actual development namespace", () => {
+  config.schema = "feline_sdk_dev";
+  expect(applicationObject("feline_sdk_lock_installation").sql).toBe(
+    '"feline_sdk_dev"."feline_sdk_lock_installation"'
+  );
+  expect(applicationObject("Blog").sql).toBe('"feline_sdk_dev"."Blog"');
+});
 it("rejects arbitrary namespace or relation injection", () => {
   config.schema = 'public"; SELECT 1; --';
   expect(() => applicationObject("users")).toThrow("SCHEMA_BINDING_REJECTED");

@@ -2,6 +2,8 @@
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import example from "../../config/user-center.online.profiles.example.json";
+import { actualDevelopmentBinding as actual } from "../../src/lib/auth/sdk/online-local";
+import { actualDevelopmentEnvFile } from "./actual-development";
 import { onlineTarget as target } from "./online-target";
 const mocks = vi.hoisted(() => ({
   read: vi.fn(),
@@ -9,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   lookup: vi.fn(),
   stat: vi.fn(),
   storage: vi.fn(),
+  actualStorage: vi.fn(),
   metadata: vi.fn(),
 }));
 vi.mock("./files", () => ({ privateConfigFile: mocks.read }));
@@ -16,6 +19,10 @@ vi.mock("node:child_process", () => ({ spawn: mocks.spawn }));
 vi.mock("node:fs/promises", () => ({ stat: mocks.stat }));
 vi.mock("node:dns/promises", () => ({ lookup: mocks.lookup }));
 vi.mock("./online-postgres", () => ({ assertOnlineStorageReady: mocks.storage }));
+vi.mock("./actual-development", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./actual-development")>()),
+  assertActualDevelopmentStorageReady: mocks.actualStorage,
+}));
 vi.mock("./online-metadata", () => ({ checkOnlineMetadata: mocks.metadata }));
 import { startDevelopment } from "./development-server";
 beforeEach(() => {
@@ -129,6 +136,66 @@ it("does not start after a missing center environment declaration", async () => 
   mocks.metadata.mockResolvedValue({ status: "BLOCKED", code: "ENVIRONMENT_MISMATCH" });
   await expect(startDevelopment(".feline-blog/fixture/env", "online")).rejects.toThrow(
     "ENVIRONMENT_MISMATCH"
+  );
+  expect(mocks.spawn).not.toHaveBeenCalled();
+});
+it("starts actual development with the registered client and its own isolated TLS storage", async () => {
+  const existingFiles = mocks.read.getMockImplementation()!;
+  const profiles = structuredClone(example);
+  const development = profiles.runtimes.development;
+  development.clients.production.clientId = "fixture-online-client";
+  development.sessionSecretEnv = actual.sessionSecretEnv;
+  development.database = {
+    hostname: actual.databaseHost,
+    port: actual.databasePort,
+    database: actual.database,
+    username: actual.runtimeRole,
+    urlEnv: actual.databaseUrlEnv,
+  };
+  const values: Record<string, string> = {
+    USER_CENTER_CONFIG_FILE: "integration.environments.json",
+    USER_CENTER_RUNTIME_ENVIRONMENT: "development",
+    USER_CENTER_TARGET_ENVIRONMENT: "production",
+    PLATFORM_DEVELOPMENT_POSTGRES_SCHEMA: actual.schema,
+    [actual.sessionSecretEnv]: "a".repeat(64),
+    [actual.databaseUrlEnv]: `postgresql://${actual.runtimeRole}:fixture@${actual.databaseHost}:${actual.databasePort}/${actual.database}`,
+    PLATFORM_DEVELOPMENT_POSTGRES_SSL_CA:
+      "-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----",
+  };
+  const envFile = actualDevelopmentEnvFile();
+  mocks.read.mockImplementation(async (file: string) => {
+    if (file === envFile)
+      return Buffer.from(
+        Object.entries(values)
+          .map(([k, v]) => k + "=" + JSON.stringify(v))
+          .join("\n")
+      );
+    if (file === path.join(path.dirname(envFile), "integration.environments.json"))
+      return Buffer.from(JSON.stringify(profiles));
+    return existingFiles(file);
+  });
+  vi.stubEnv("POSTGRES_ADMIN_URL", "ambient-local-admin-url");
+  await startDevelopment(envFile, "actual");
+  const [, args, options] = mocks.spawn.mock.calls[0];
+  expect(args[args.indexOf("--port") + 1]).toBe("3445");
+  expect(options.env.FELINE_SDK_DEV_TARGET).toBe("actual");
+  expect(options.env[actual.sessionSecretEnv]).toBe(values[actual.sessionSecretEnv]);
+  expect(options.env[actual.clientSecretEnv]).toBe("c".repeat(64));
+  expect(options.env.POSTGRES_ADMIN_URL).toBe("");
+  expect(mocks.storage).not.toHaveBeenCalled();
+  expect(mocks.metadata).toHaveBeenCalledWith({ writeReport: false });
+  expect(mocks.actualStorage).toHaveBeenCalledOnce();
+  expect(mocks.actualStorage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      options: "-c search_path=feline_sdk_dev,pg_catalog,public",
+      ssl: expect.objectContaining({ rejectUnauthorized: true }),
+    })
+  );
+
+  mocks.spawn.mockClear();
+  values[actual.clientSecretEnv] = "duplicate";
+  await expect(startDevelopment(envFile, "actual")).rejects.toThrow(
+    "ACTUAL_DEVELOPMENT_CONFIGURATION_REJECTED"
   );
   expect(mocks.spawn).not.toHaveBeenCalled();
 });

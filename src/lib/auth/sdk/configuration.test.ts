@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { validateReturnTo } from "@user-center/next-better-auth/public";
 import {
   selectConfiguration,
   serverConfiguration,
   resolveDatabaseSchema,
 } from "@/lib/auth/sdk/configuration";
+import { actualDevelopmentBinding as actual } from "@/lib/auth/sdk/online-local";
 
 const input = () => ({
   schemaVersion: 1,
@@ -64,6 +66,12 @@ const env = {
 };
 
 describe("SDK host environment selection", () => {
+  it.each([
+    "/saas/checklists?expiry=expired&confirmation=partial&q=sample",
+    "/saas/todo?content=sample&orderBy=asc&finished=false",
+  ])("allows the filtered management target %s after login", (target) => {
+    expect(validateReturnTo(target, selectConfiguration(input(), env).manifest)).toBe(target);
+  });
   it("keeps local namespace public when the center target is production", () => {
     const server = serverConfiguration(
       selectConfiguration(input(), { ...env, USER_CENTER_TARGET_ENVIRONMENT: "production" }),
@@ -75,11 +83,58 @@ describe("SDK host environment selection", () => {
   it.each([undefined, "", "public", "feline_sdk_prod;SET ROLE postgres"])(
     "requires the exact production namespace %s",
     (schema) => {
+      const values = { ...env, USER_CENTER_RUNTIME_ENVIRONMENT: "production" };
       expect(() =>
-        resolveDatabaseSchema("production", { PLATFORM_PRODUCTION_POSTGRES_SCHEMA: schema })
+        resolveDatabaseSchema(selectConfiguration(input(), values), {
+          ...values,
+          PLATFORM_PRODUCTION_POSTGRES_SCHEMA: schema,
+        })
       ).toThrow("ENVIRONMENT_MISMATCH");
     }
   );
+  it("binds the actual namespace only to the dedicated database, origin, and mode", () => {
+    const profiles = input();
+    profiles.centers.production = actual.issuer;
+    const development = profiles.runtimes.development;
+    development.platformOrigin = actual.origin;
+    development.sessionSecretEnv = actual.sessionSecretEnv;
+    development.database = {
+      urlEnv: actual.databaseUrlEnv,
+      hostname: actual.databaseHost,
+      port: actual.databasePort,
+      database: actual.database,
+      username: actual.runtimeRole,
+    };
+    development.clients.production.clientSecretEnv = actual.clientSecretEnv;
+    const values = {
+      ...env,
+      USER_CENTER_TARGET_ENVIRONMENT: "production",
+      PLATFORM_DEVELOPMENT_POSTGRES_SCHEMA: actual.schema,
+      FELINE_SDK_DEV_TARGET: "actual",
+      [actual.sessionSecretEnv]: "k".repeat(64),
+      [actual.clientSecretEnv]: "m".repeat(64),
+      [actual.databaseUrlEnv]: `postgresql://${actual.runtimeRole}:fixture@${actual.databaseHost}:${actual.databasePort}/${actual.database}`,
+    };
+    const selected = selectConfiguration(profiles, values);
+    const server = serverConfiguration(selected, values);
+    expect(server.databaseSchema).toBe(actual.schema);
+    expect(server.poolConfig.options).toBe("-c search_path=feline_sdk_dev,pg_catalog,public");
+    expect(server.poolConfig.ssl).toMatchObject({ rejectUnauthorized: true });
+    for (const mismatch of [
+      { FELINE_SDK_DEV_TARGET: "production" },
+      { PLATFORM_DEVELOPMENT_POSTGRES_SCHEMA: "public" },
+      { NODE_TLS_REJECT_UNAUTHORIZED: "0" },
+      { [actual.databaseUrlEnv]: values.DATABASE_DEVELOPMENT },
+    ]) {
+      expect(() => serverConfiguration(selected, { ...values, ...mismatch })).toThrow(
+        "ENVIRONMENT_MISMATCH"
+      );
+    }
+    development.database.port = 54332;
+    expect(() => resolveDatabaseSchema(selectConfiguration(profiles, values), values)).toThrow(
+      "ENVIRONMENT_MISMATCH"
+    );
+  });
   it("selects the production namespace separately from center and database credentials", () => {
     const values = {
       USER_CENTER_RUNTIME_ENVIRONMENT: "production",

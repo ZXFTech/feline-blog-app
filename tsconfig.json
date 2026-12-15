@@ -31,7 +31,9 @@
     "/dist/.next/dev/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     ".next-online-center/types/**/*.ts",
-    ".next-online-center/dev/types/**/*.ts"
+    ".next-online-center/dev/types/**/*.ts",
+    ".next-actual-development/types/**/*.ts",
+    ".next-actual-development/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules", "dist", ".feline-blog"]
 }

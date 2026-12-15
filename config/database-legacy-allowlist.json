@@ -7,6 +7,9 @@
   "legacyDriver": ["src/db/legacy-mysql/client.ts"],
   "postgresDriver": [
     "scripts/ci/sdk-production-replay.ts",
+    "scripts/auth-rebuild/actual-dev-restore.ts",
+    "scripts/auth-rebuild/actual-dev-schema.ts",
+    "scripts/auth-rebuild/actual-development.ts",
     "scripts/auth-rebuild/backup.ts",
     "scripts/auth-rebuild/maintenance-store.ts",
     "scripts/auth-rebuild/source-cutoff.ts",

@@ -45,6 +45,7 @@ yarn-error.log*
 !.env.staging.example
 /.feline-blog/
 /.next-online-center/
+/.next-actual-development/
 /test-results/
 /playwright-report/
 *.pgdump

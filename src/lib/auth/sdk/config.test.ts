@@ -75,6 +75,20 @@ it("loads the selected production bundle when Proxy has no runtime config file",
   expect(manifest.issuer).toBe("https://auth.zhaosie.com/api/auth");
   expect(validateReturnTo("/blog/drafts", manifest)).toBe("/blog/drafts");
   expect(() => validateReturnTo("/blog/drafts/private", manifest)).toThrow("INVALID_RETURN_TO");
+  expect(validateReturnTo("/saas", manifest)).toBe("/saas");
+  expect(validateReturnTo("/saas/blog?page=2", manifest)).toBe("/saas/blog?page=2");
+  expect(validateReturnTo("/saas/blog?page=2&q=sample", manifest)).toBe(
+    "/saas/blog?page=2&q=sample"
+  );
+  expect(validateReturnTo("/saas/blog/drafts", manifest)).toBe("/saas/blog/drafts");
+  expect(validateReturnTo("/saas/blog/new?draft=sample", manifest)).toBe(
+    "/saas/blog/new?draft=sample"
+  );
+  expect(validateReturnTo("/saas/blog/edit/7", manifest)).toBe("/saas/blog/edit/7");
+  expect(() => validateReturnTo("/saas/other", manifest)).toThrow("INVALID_RETURN_TO");
+  expect(() => validateReturnTo("/saas/blog?next=//example.test", manifest)).toThrow(
+    "INVALID_RETURN_TO"
+  );
   expect(environment).toMatchObject({
     runtimeEnvironment: "production",
     targetEnvironment: "production",

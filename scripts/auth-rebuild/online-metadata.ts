@@ -34,7 +34,7 @@ async function publicJson(url: string) {
   }
 }
 // Public endpoints only. No Client, Cookie, secret, platform DB or center DB access.
-export async function checkOnlineMetadata() {
+export async function checkOnlineMetadata({ writeReport = true } = {}) {
   let result: Record<string, unknown>;
   let declaredEnvironment = "not-read";
   try {
@@ -95,9 +95,11 @@ export async function checkOnlineMetadata() {
       publicGetOnly: true,
     };
   }
-  await fs.writeFile(
-    path.join(onlineDirectory(), "metadata-check.json"),
-    JSON.stringify(result, null, 2) + "\n"
-  );
+  if (writeReport) {
+    await fs.writeFile(
+      path.join(onlineDirectory(), "metadata-check.json"),
+      JSON.stringify(result, null, 2) + "\n"
+    );
+  }
   return result;
 }

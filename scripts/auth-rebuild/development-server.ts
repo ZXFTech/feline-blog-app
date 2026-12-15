@@ -5,17 +5,39 @@ import { spawn } from "node:child_process";
 import dotenv from "dotenv";
 import { privateConfigFile } from "./files";
 import { selectConfiguration, serverConfiguration } from "../../src/lib/auth/sdk/configuration";
-import { onlineTarget, onlineServerConfiguration, resolveProfilesPath } from "./online-target";
+import { onlineServerConfiguration, resolveProfilesPath } from "./online-target";
+import {
+  actualDevelopmentEnvFile,
+  assertActualDevelopmentStorageReady,
+  readActualDevelopmentInputs,
+} from "./actual-development";
 
-export async function startDevelopment(envFile: string, mode: "local" | "online") {
-  const fileValues = dotenv.parse(await privateConfigFile(path.resolve(envFile)));
-  const values: NodeJS.ProcessEnv = { ...process.env, ...fileValues, NODE_ENV: "development" };
+export async function startDevelopment(envFile: string, mode: "local" | "online" | "actual") {
+  if (mode === "actual" && path.resolve(envFile) !== actualDevelopmentEnvFile())
+    throw Error("ACTUAL_DEVELOPMENT_CONFIGURATION_REJECTED");
+  const actual = mode === "actual" ? await readActualDevelopmentInputs() : null;
+  const fileValues = actual?.values ?? dotenv.parse(await privateConfigFile(path.resolve(envFile)));
+  const values: NodeJS.ProcessEnv = {
+    ...process.env,
+    ...fileValues,
+    NODE_ENV: "development",
+    FELINE_SDK_DEV_TARGET:
+      mode === "online" ? "production" : mode === "actual" ? "actual" : "development",
+  };
   if (!fileValues.USER_CENTER_CONFIG_FILE || values.NODE_TLS_REJECT_UNAUTHORIZED === "0")
     throw Error("LOCAL_DEVELOPMENT_CONFIGURATION_REJECTED");
-  const profilesFile = resolveProfilesPath(envFile, fileValues.USER_CENTER_CONFIG_FILE);
-  const profiles = JSON.parse((await privateConfigFile(profilesFile)).toString("utf8"));
+  const profilesFile =
+    actual?.profilesFile ?? resolveProfilesPath(envFile, fileValues.USER_CENTER_CONFIG_FILE);
+  const profiles: unknown = actual
+    ? actual.profiles
+    : JSON.parse((await privateConfigFile(profilesFile)).toString("utf8"));
   let configuration;
-  if (mode === "online") {
+  if (actual) {
+    configuration = serverConfiguration(
+      selectConfiguration(profiles, actual.values),
+      actual.values
+    );
+  } else if (mode === "online") {
     configuration = onlineServerConfiguration(profiles, values);
   } else {
     const selected = selectConfiguration(profiles, values);
@@ -27,7 +49,7 @@ export async function startDevelopment(envFile: string, mode: "local" | "online"
       throw Error("LOCAL_DEVELOPMENT_CONFIGURATION_REJECTED");
     configuration = serverConfiguration(selected, values);
   }
-  const hostname = new URL(configuration.manifest.platformOrigin).hostname;
+  const { hostname, port } = new URL(configuration.manifest.platformOrigin);
   const addresses = await lookup(hostname, { all: true });
   if (!addresses.length || addresses.some(({ address }) => address !== "127.0.0.1"))
     throw Error("LOCAL_DNS_BINDING_REJECTED");
@@ -37,9 +59,15 @@ export async function startDevelopment(envFile: string, mode: "local" | "online"
     ca = path.join(tls, "rootCA.pem");
   for (const file of [cert, key, ca])
     if (!(await stat(file)).isFile()) throw Error("LOCAL_TLS_FILE_MISSING");
-  if (mode === "online") {
-    await (await import("./online-postgres")).assertOnlineStorageReady(configuration.poolConfig);
-    const metadata = await (await import("./online-metadata")).checkOnlineMetadata();
+  if (mode !== "local") {
+    if (mode === "actual") await assertActualDevelopmentStorageReady(configuration.poolConfig);
+    else
+      await (await import("./online-postgres")).assertOnlineStorageReady(configuration.poolConfig);
+    const metadata = await (
+      await import("./online-metadata")
+    ).checkOnlineMetadata({
+      writeReport: mode === "online",
+    });
     if (metadata.status !== "PASS")
       throw Error(typeof metadata.code === "string" ? metadata.code : "CENTER_UNAVAILABLE");
   }
@@ -48,7 +76,6 @@ export async function startDevelopment(envFile: string, mode: "local" | "online"
     ...values,
     USER_CENTER_CONFIG_FILE: profilesFile,
     NODE_EXTRA_CA_CERTS: ca,
-    FELINE_SDK_DEV_TARGET: mode === "online" ? "production" : "development",
   };
   for (const name of [
     "DATABASE_URL",
@@ -58,6 +85,17 @@ export async function startDevelopment(envFile: string, mode: "local" | "online"
     "POSTGRES_BACKUP_URL",
   ])
     env[name] = "";
+  if (actual) {
+    // Next also loads the root .env files. Blank the old database URLs before that happens.
+    for (const name of [
+      "POSTGRES_DATABASE_URL",
+      "POSTGRES_ADMIN_URL",
+      "POSTGRES_VERIFY_DATABASE_URL",
+      "POSTGRES_EXPORTER_URL",
+    ])
+      env[name] = "";
+    for (const name of Object.keys(env)) if (/^PG/.test(name)) delete env[name];
+  }
   const child = spawn(
     process.execPath,
     [
@@ -66,7 +104,7 @@ export async function startDevelopment(envFile: string, mode: "local" | "online"
       "--hostname",
       hostname,
       "--port",
-      String(mode === "online" ? onlineTarget.port : 3443),
+      port,
       "--experimental-https",
       "--experimental-https-key",
       key,

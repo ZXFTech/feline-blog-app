@@ -1,9 +1,14 @@
+const sdkDevelopmentDirectories = new Map([
+  ["production", ".next-online-center"],
+  ["actual", ".next-actual-development"],
+]);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   cleanDistDir: true,
   distDir:
-    process.env.NODE_ENV === "development" && process.env.FELINE_SDK_DEV_TARGET === "production"
-      ? ".next-online-center"
+    process.env.NODE_ENV === "development"
+      ? (sdkDevelopmentDirectories.get(process.env.FELINE_SDK_DEV_TARGET ?? "") ?? ".next")
       : ".next",
   allowedDevOrigins: ["blog.user-center.test"],
   outputFileTracingIncludes: {

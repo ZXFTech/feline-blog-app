@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ hasRootRole: vi.fn(), findMany: vi.fn() }));
-vi.mock("@/lib/auth/userAuth", () => ({ hasRootRole: mocks.hasRootRole }));
+const mocks = vi.hoisted(() => ({ hasRootRole: vi.fn(), hasTodoRoles: vi.fn(), findMany: vi.fn() }));
+vi.mock("@/lib/auth/userAuth", () => ({
+  hasRootRole: mocks.hasRootRole,
+  hasTodoRoles: mocks.hasTodoRoles,
+}));
 vi.mock("@/lib/logger/Logger", () => ({ default: { error: vi.fn() } }));
 vi.mock("@/db/client", () => ({
   default: { tag: { findMany: mocks.findMany } },
@@ -15,6 +18,10 @@ describe("tag actions", () => {
     mocks.hasRootRole.mockResolvedValue({
       status: "success",
       data: { id: "root-1", role: "ROOT" },
+    });
+    mocks.hasTodoRoles.mockResolvedValue({
+      status: "success",
+      data: { id: "user-1", role: "USER" },
     });
     mocks.findMany.mockResolvedValue([]);
   });
@@ -36,6 +43,20 @@ describe("tag actions", () => {
     });
     expect(mocks.findMany).toHaveBeenNthCalledWith(2, {
       where: { userId: "root-1", blogs: { none: { blogId: 9 } } },
+      orderBy: { createdAt: "desc" },
+    });
+  });
+
+  it("provides ordinary users their own Todo tag options and retains the Blog permission", async () => {
+    mocks.hasRootRole.mockResolvedValue({ status: "forbidden", message: "没有权限" });
+
+    await expect(getOptionTagsById("todo", 7)).resolves.toEqual({ status: "success", data: [] });
+    await expect(getOptionTagsById("blog", 9)).resolves.toMatchObject({ status: "forbidden" });
+    expect(mocks.findMany).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        userId: "user-1",
+        todos: { none: { todoId: 7, todo: { userId: "user-1", delete: false } } },
+      },
       orderBy: { createdAt: "desc" },
     });
   });

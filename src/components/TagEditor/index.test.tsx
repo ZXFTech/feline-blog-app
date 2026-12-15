@@ -33,11 +33,17 @@ describe("TagEditor", () => {
   });
 });
 
-function Editor() {
+function Editor({ foraiControls = false }: { foraiControls?: boolean }) {
   const [tags, setTags] = useState<TagData[]>([]);
   return (
     <>
-      <TagEditor defaultOpen value={tags} setValue={setTags} options={[]} />
+      <TagEditor
+        defaultOpen
+        foraiControls={foraiControls}
+        value={tags}
+        setValue={setTags}
+        options={[]}
+      />
       <output aria-label="已确认标签">{JSON.stringify(tags)}</output>
     </>
   );
@@ -58,20 +64,28 @@ describe("tag confirmation", () => {
     ]);
   });
 
-  it("keeps a pointer selection when reopening, hovering another swatch and dismissing the picker", async () => {
-    const user = userEvent.setup();
-    render(<Editor />);
-    await user.type(screen.getByLabelText("标签名称"), "蓝色标签");
-    await user.click(screen.getByRole("button", { name: "选择标签颜色" }));
-    await user.click(screen.getByRole("button", { name: "选择 blue-500 颜色" }));
-    const selected = screen.getByLabelText("标签名称").getAttribute("style");
-    expect(selected).toContain("oklch");
-    await user.click(screen.getByRole("button", { name: "选择标签颜色" }));
-    await user.hover(screen.getByRole("button", { name: "选择 red-500 颜色" }));
-    await user.click(screen.getByLabelText("标签名称"));
-    expect(screen.getByLabelText("标签名称")).toHaveFocus();
-    expect(screen.getByLabelText("标签名称").getAttribute("style")).toBe(selected);
-    await user.click(screen.getByRole("button", { name: "确认标签" }));
-    expect(screen.getByLabelText("已确认标签")).toHaveTextContent("oklch(62.3% 0.214 259.815)");
-  }, 15_000);
+  it.each([false, true])(
+    "keeps a pointer selection after dismissing the picker (ForAI: %s)",
+    async (foraiControls) => {
+      const user = userEvent.setup();
+      render(<Editor foraiControls={foraiControls} />);
+      const trigger = screen.getByRole("button", { name: "选择标签颜色" });
+      if (foraiControls) expect(trigger).toHaveAttribute("data-size", "icon");
+      else expect(trigger).not.toHaveAttribute("data-size");
+      await user.type(screen.getByLabelText("标签名称"), "蓝色标签");
+      await user.click(trigger);
+      await user.click(screen.getByRole("button", { name: "选择 blue-500 颜色" }));
+      const selected = screen.getByLabelText("标签名称").getAttribute("style");
+      expect(selected).toContain("oklch");
+      await user.click(trigger);
+      await user.click(screen.getByRole("button", { name: "选择色系 红色" }));
+      await user.hover(screen.getByRole("button", { name: "选择 red-500 颜色" }));
+      await user.click(screen.getByLabelText("标签名称"));
+      expect(screen.getByLabelText("标签名称")).toHaveFocus();
+      expect(screen.getByLabelText("标签名称").getAttribute("style")).toBe(selected);
+      await user.click(screen.getByRole("button", { name: "确认标签" }));
+      expect(screen.getByLabelText("已确认标签")).toHaveTextContent("oklch(62.3% 0.214 259.815)");
+    },
+    15_000
+  );
 });

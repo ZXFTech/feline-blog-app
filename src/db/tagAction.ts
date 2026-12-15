@@ -1,7 +1,7 @@
 "use server";
 
 import type { CountedTag } from "@/app/tag/page";
-import { hasRootRole } from "@/lib/auth/userAuth";
+import { hasRootRole, hasTodoRoles } from "@/lib/auth/userAuth";
 import logger from "@/lib/logger/Logger";
 import { actionResult } from "@/lib/server/actionResult";
 import { safeErrorContext } from "@/lib/server/error";
@@ -24,17 +24,21 @@ export async function getAllTags() {
 }
 
 export async function getOptionTagsById(target: "blog" | "todo", rawId?: unknown) {
-  const auth = await hasRootRole();
+  const auth = await (target === "todo" ? hasTodoRoles() : hasRootRole());
   if (auth.status !== "success") return auth;
   if (target !== "blog" && target !== "todo")
     return actionResult.failure("invalid_input", "标签目标无效");
   const id = rawId === undefined ? undefined : parsePositiveInt(rawId);
   if (rawId !== undefined && !id) return actionResult.failure("invalid_input", "目标 ID 无效");
+  const userId = auth.data.id;
   try {
     const tags = await db.tag.findMany({
       where: {
-        userId: auth.data.id,
-        ...(id ? { [target + "s"]: { none: { [target + "Id"]: id } } } : {}),
+        userId,
+        ...(id && target === "blog" ? { blogs: { none: { blogId: id } } } : {}),
+        ...(id && target === "todo"
+          ? { todos: { none: { todoId: id, todo: { userId, delete: false } } } }
+          : {}),
       },
       orderBy: { createdAt: "desc" },
     });

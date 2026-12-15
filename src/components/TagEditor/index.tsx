@@ -1,10 +1,23 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
+import { Button as ForAIButton } from "@/components/ui/forai/button";
+import { Input as ForAIInput } from "@/components/ui/forai/input";
 import { NeuSurface } from "@/components/ui/neu-surface";
 import Tag from "@/components/Tag";
-import { InputField } from "@/components/ui/input-field";
+import { Input } from "@/components/ui/input";
 import ColorPanel from "@/components/ColorPanel";
 import type { Tag as ITag } from "../../../generated/prisma-postgres/client";
 import Icon from "@/components/Icon";
@@ -29,6 +42,9 @@ export type TagsOnTodo = {
 type MakeOptional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
 
 interface Props {
+  heading?: ReactNode;
+  triggerRef?: Ref<HTMLButtonElement>;
+  foraiControls?: boolean;
   value: TagData[];
   options: TagData[];
   setValue: (tagData: TagData[]) => void;
@@ -36,7 +52,26 @@ interface Props {
   defaultOpen?: boolean;
 }
 
+const tagLayout =
+  "m-0! min-w-0 max-w-full [&_span.whitespace-nowrap]:min-w-0 [&_span.whitespace-nowrap]:wrap-anywhere [&_span.whitespace-nowrap]:whitespace-normal";
+
+function TagEditorButton({
+  foraiControls,
+  ...props
+}: Omit<ComponentProps<typeof ForAIButton>, "size" | "variant" | "className"> & {
+  foraiControls: boolean;
+}) {
+  return foraiControls ? (
+    <ForAIButton size="icon" variant="secondary" {...props} />
+  ) : (
+    <Button size="icon" className="size-9" {...props} />
+  );
+}
+
 const TagEditor = ({
+  heading,
+  triggerRef,
+  foraiControls = false,
   value = [],
   setValue,
   options = [],
@@ -46,22 +81,14 @@ const TagEditor = ({
   const [visible, setVisible] = useState(defaultOpen);
   const [tagValue, setTagValue] = useState<string>("");
   const [tagColor, setTagColor] = useState<string>("currentColor");
-  const [highlight, setHighlight] = useState<boolean>(false);
-
-  const [shake, setShake] = useState<boolean>(false);
-
+  const [invalidName, setInvalidName] = useState(false);
+  const editorId = useId();
+  const errorId = useId();
   const [optionTags, setOptionTags] = useState<TagData[]>(options);
-
-  const ref = useRef<HTMLDivElement>(null);
+  const tagContentInput = useRef<HTMLInputElement>(null);
 
   useLayoutEffect(() => {
-    const el = ref.current!;
-    if (!visible) {
-      el.style.height = 0 + "px";
-    } else {
-      el.style.height = el.scrollHeight + "px";
-      tagContentInput.current?.focus({ preventScroll: true });
-    }
+    if (visible) tagContentInput.current?.focus({ preventScroll: true });
   }, [visible]);
 
   useEffect(() => {
@@ -76,13 +103,10 @@ const TagEditor = ({
     return optionTags.filter((item) => item.content.includes(tagValue));
   }, [optionTags, tagValue, allowCreate]);
 
-  const tagContentInput = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
-
   const resetState = () => {
     setTagColor("currentColor");
     setTagValue("");
-    setShake(false);
-    setHighlight(false);
+    setInvalidName(false);
   };
 
   const handleRemoveTag = (targetTag: TagData) => {
@@ -93,11 +117,9 @@ const TagEditor = ({
 
   const updateTags = () => {
     // 更新 todo 标签
-    if (!tagValue) {
+    if (!tagValue.trim()) {
+      setInvalidName(true);
       tagContentInput.current?.focus();
-      setHighlight(true);
-      setShake(false);
-      requestAnimationFrame(() => setShake(true));
       return;
     }
 
@@ -128,26 +150,33 @@ const TagEditor = ({
     resetState();
   };
 
+  const tagNameProps = {
+    ref: tagContentInput,
+    "aria-label": "标签名称",
+    "aria-invalid": invalidName || undefined,
+    "aria-describedby": invalidName ? errorId : undefined,
+    placeholder: "标签名称",
+    style: { color: tagColor },
+    value: tagValue,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      setInvalidName(false);
+      setTagValue(event.target.value);
+    },
+  };
+
   return (
-    <NeuSurface elevation="flat" className="tag-editor-container w-[100%] p-0">
-      {value.length ? (
-        <div className="tags flex flex-wrap gap-1 m-0! mb-2!">
-          {value.map((tag, index) => (
-            <Tag
-              key={tag.id + tag.content + index}
-              color={tag.color}
-              onClose={() => handleRemoveTag(tag)}
-            >
-              {tag.content}
-            </Tag>
-          ))}
-        </div>
-      ) : null}
-      <div>
-        <Button
+    <div
+      className="tag-editor-container flex min-w-0 flex-col gap-panel-gap-default p-0"
+      data-forai-tag-controls={foraiControls ? "" : undefined}
+    >
+      <div className="flex min-w-0 items-center justify-between gap-panel-gap-default p-0 text-sm font-medium">
+        {heading}
+        <TagEditorButton
+          ref={triggerRef}
+          foraiControls={foraiControls}
           aria-label={visible ? "收起标签编辑" : "编辑标签"}
-          className="p-1!"
-          style={{ lineHeight: 0 }}
+          aria-expanded={visible}
+          aria-controls={editorId}
           onClick={() => {
             if (visible) {
               resetState();
@@ -156,66 +185,87 @@ const TagEditor = ({
           }}
         >
           <Icon
+            aria-hidden="true"
             icon="add"
-            className={cn("transition-transform duration-500", {
+            className={cn("transition-transform duration-200 motion-reduce:transition-none", {
               "rotate-45": visible,
             })}
           />
-        </Button>
+        </TagEditorButton>
       </div>
+      {value.length ? (
+        <div className="flex min-w-0 flex-wrap items-start gap-panel-gap-default p-0">
+          {value.map((tag, index) => (
+            <Tag
+              key={tag.id + tag.content + index}
+              className={tagLayout}
+              color={tag.color}
+              onClose={() => handleRemoveTag(tag)}
+            >
+              {tag.content}
+            </Tag>
+          ))}
+        </div>
+      ) : null}
       <div
-        ref={ref}
-        inert={!visible}
-        aria-hidden={!visible || undefined}
-        className={cn("overflow-hidden transition-[height] duration-500 h-0")}
+        id={editorId}
+        hidden={!visible}
+        className="flex min-w-0 flex-col gap-panel-gap-default p-0"
       >
-        {allowCreate ? (
-          <div className={cn("flex flex-wrap items-center justify-end")}>
-            <InputField
-              aria-label="标签名称"
-              style={{ color: tagColor }}
-              className={`bg-red-500! mr-1 my-2 font-medium! ${
-                highlight && "border-red-600!"
-              } ${shake ? "input-shake" : ""}`}
-              fieldSize="xs"
-              value={tagValue}
-              inputRef={tagContentInput}
-              onBlur={() => {
-                setShake(false);
-                setHighlight(false);
-              }}
-              onChange={(e) => {
-                setHighlight(false);
-                setTagValue(e.target.value);
-              }}
-            />
-            <ColorPanel
-              onColorPicked={(value) => setTagColor(value)}
-              colorFilter={{ i: 5, j: 3 }}
-              color={tagColor}
-            />
-            <Button aria-label="确认标签" materialIcon="check" onClick={updateTags}></Button>
-          </div>
-        ) : null}
-        <NeuSurface elevation="inset" className="flex gap-1 flex-wrap items-start">
-          {(filteredTags || []).map((tag) => {
-            return (
-              <Tag
-                onSelect={() => {
-                  setValue(value.concat(tag));
-                  setOptionTags((prev) => prev.filter((item) => item.content !== tag.content));
-                  resetState();
-                }}
-                key={tag.id + tag.content}
-                color={tag.color}
+        {visible ? (
+          <>
+            {allowCreate ? (
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-panel-gap-default p-0">
+                {foraiControls ? (
+                  <ForAIInput {...tagNameProps} />
+                ) : (
+                  <Input size="md" {...tagNameProps} />
+                )}
+                <ColorPanel
+                  onColorPicked={setTagColor}
+                  colorFilter={{ i: 5, j: 3 }}
+                  color={tagColor}
+                  foraiControls={foraiControls}
+                />
+                <TagEditorButton
+                  foraiControls={foraiControls}
+                  aria-label="确认标签"
+                  onClick={updateTags}
+                >
+                  <Icon icon="check" aria-hidden="true" />
+                </TagEditorButton>
+                {invalidName ? (
+                  <p id={errorId} role="alert" className="col-span-full text-sm text-destructive">
+                    请输入标签名称。
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {filteredTags.length ? (
+              <NeuSurface
+                elevation="inset"
+                className="flex min-w-0 flex-wrap items-start gap-panel-gap-default p-panel-inset-default"
               >
-                {tag.content}
-              </Tag>
-            );
-          })}
-        </NeuSurface>
+                {filteredTags.map((tag) => (
+                  <Tag
+                    key={tag.id + tag.content}
+                    className={tagLayout}
+                    color={tag.color}
+                    onSelect={() => {
+                      setValue(value.concat(tag));
+                      setOptionTags((prev) => prev.filter((item) => item.content !== tag.content));
+                      resetState();
+                    }}
+                  >
+                    {tag.content}
+                  </Tag>
+                ))}
+              </NeuSurface>
+            ) : null}
+          </>
+        ) : null}
       </div>
-    </NeuSurface>
+    </div>
   );
 };
 

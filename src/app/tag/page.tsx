@@ -28,27 +28,31 @@ async function TagPage({ searchParams }: Props) {
   const accessDenied = result.status === "unauthenticated" || result.status === "forbidden";
   return (
     <Content className="mx-auto max-w-[700px]">
-      <h1 className="sr-only">标签统计</h1>
-      {accessDenied ? null : <TagOperator />}
-      {result.status === "success" ? (
-        <TagShowCase
-          tags={result.data.tags}
-          max={result.data.max}
-          filtered={Boolean(search?.trim())}
-        />
-      ) : (
-        <div className="space-y-[var(--spacing-panel-gap-default)] p-[var(--spacing-panel-inset-default)]">
-          <p role="alert">
-            {result.status === "unauthenticated"
-              ? "登录后可以查看标签统计。"
-              : result.status === "forbidden"
-                ? "当前账号没有查看标签统计的权限。"
-                : "暂时无法读取标签。"}
-          </p>
-          {result.status === "unauthenticated" ? <StyledLink href="/login">登录</StyledLink> : null}
-          {accessDenied ? null : <BlogRecovery showBackLink={false} />}
-        </div>
-      )}
+      <main>
+        <h1 className="sr-only">标签统计</h1>
+        {accessDenied ? null : <TagOperator showsResults={result.status === "success"} />}
+        {result.status === "success" ? (
+          <TagShowCase
+            tags={result.data.tags}
+            max={result.data.max}
+            filtered={Boolean(search?.trim())}
+          />
+        ) : (
+          <div className="space-y-[var(--spacing-panel-gap-default)] p-[var(--spacing-panel-inset-default)]">
+            <p role="alert">
+              {result.status === "unauthenticated"
+                ? "登录后可以查看标签统计。"
+                : result.status === "forbidden"
+                  ? "当前账号没有查看标签统计的权限。"
+                  : "暂时无法读取标签。"}
+            </p>
+            {result.status === "unauthenticated" ? (
+              <StyledLink href="/login">登录</StyledLink>
+            ) : null}
+            {accessDenied ? null : <BlogRecovery showBackLink={false} />}
+          </div>
+        )}
+      </main>
     </Content>
   );
 }

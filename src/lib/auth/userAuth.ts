@@ -39,17 +39,14 @@ export async function getCurrentUser() {
   return result.status === "success" ? result.data : null;
 }
 export const requireAuth = resolveCurrentUser;
-export async function hasTodoRoles() {
-  const result = await requireAuth();
-  if (result.status !== "success") return result;
-  return result.data.role === Role.ROOT
-    ? result
-    : actionResult.failure("forbidden", "无 Todo 权限");
+export const hasTodoRoles = requireAuth;
+export function canManageBlog(role: CurrentUser["role"]) {
+  return role === Role.ROOT;
 }
 export async function hasBlogRoles() {
   const result = await requireAuth();
   if (result.status !== "success") return result;
-  return result.data.role === Role.ROOT
+  return canManageBlog(result.data.role)
     ? result
     : actionResult.failure("forbidden", "无 Blog 权限");
 }

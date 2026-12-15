@@ -11,6 +11,9 @@ export type ProfileInput =
 export function emailSnapshotDigest(email: string): string {
   return createHash("sha256").update(email, "utf8").digest("hex");
 }
+export function profileAccountBinding(authUserId: string): string {
+  return createHash("sha256").update(`feline-profile:${authUserId}`, "utf8").digest("hex");
+}
 export function parseProfileInput(input: unknown): ProfileInput | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const value = input as Record<string, unknown>;

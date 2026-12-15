@@ -1,9 +1,15 @@
 import "server-only";
 import db from "@/db/client";
 import type { Identity, ResolutionContext } from "@user-center/next-better-auth/server";
-import { getSdkConfiguration } from "@/lib/auth/sdk/config";
+import { getSdkConfiguration, getSdkDatabaseSchema } from "@/lib/auth/sdk/config";
 import { bootstrapEmail } from "@/lib/auth/sdk/bootstrap-policy";
-import { isOnlineLocalConfiguration, localActivationEvidence } from "@/lib/auth/sdk/online-local";
+import {
+  actualDevelopmentActivationEvidence,
+  actualDevelopmentBinding,
+  isActualDevelopmentConfiguration,
+  isOnlineLocalConfiguration,
+  localActivationEvidence,
+} from "@/lib/auth/sdk/online-local";
 
 export class SdkHostError extends Error {
   constructor(
@@ -104,16 +110,25 @@ export async function readInstallation(client: Pick<typeof db, "authInstallState
       state.restoreRun.targetUserId !== state.rootUserId)
   )
     throw new SdkHostError("AUTH_UNAVAILABLE");
-  if (
-    state.phase === "ready_local" &&
-    (!isOnlineLocalConfiguration(getSdkConfiguration()) ||
+  if (state.phase === "ready_local") {
+    const configuration = getSdkConfiguration();
+    const schema = getSdkDatabaseSchema();
+    const expectedEvidence =
+      schema === actualDevelopmentBinding.schema && isActualDevelopmentConfiguration(configuration)
+        ? actualDevelopmentActivationEvidence
+        : schema === "public" && isOnlineLocalConfiguration(configuration)
+          ? localActivationEvidence
+          : null;
+    if (
+      !expectedEvidence ||
       state.restoreRunId !== null ||
       state.activationPlanDigest !== null ||
       !state.activatedAt ||
-      state.activationEvidenceRef !== localActivationEvidence ||
-      state.activationEvidenceSha256 !== state.bootstrapPlanDigest)
-  )
-    throw new SdkHostError("AUTH_UNAVAILABLE");
+      state.activationEvidenceRef !== expectedEvidence ||
+      state.activationEvidenceSha256 !== state.bootstrapPlanDigest
+    )
+      throw new SdkHostError("AUTH_UNAVAILABLE");
+  }
   return state;
 }
 export function isBusinessReady(

@@ -92,16 +92,61 @@ describe("useAuth", () => {
     const fetchSpy = vi
       .spyOn(window, "fetch")
       .mockResolvedValueOnce(Response.json({ message: "unavailable" }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ message: "still unavailable" }, { status: 503 }))
       .mockResolvedValueOnce(Response.json({ data: null }, { status: 401 }));
+    const onVerified = vi.fn();
     const { result } = renderHook(() => useAuth(), { wrapper });
     await waitFor(() => expect(result.current.authLoading).toBe(false));
     expect(result.current.authUnavailable).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
-    act(() => result.current.retry());
+    act(() => result.current.retry(onVerified));
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current.authLoading).toBe(false));
+    expect(result.current.authUnavailable).toBe(true);
+    expect(onVerified).not.toHaveBeenCalled();
+
+    act(() => result.current.retry(onVerified));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(result.current.authLoading).toBe(false));
+    expect(onVerified).toHaveBeenCalledOnce();
     expect(result.current.authUnavailable).toBe(false);
     expect(result.current.isAuthenticated).toBe(false);
+  });
+
+  it("does not treat profile setup, rate limiting or a userless success as confirmed session state", async () => {
+    const verifiedUser = {
+      id: "test",
+      username: "Original",
+      email: "local@unit.test",
+      role: "USER",
+    };
+    const responses = [
+      Response.json({ message: "unavailable" }, { status: 503 }),
+      Response.json(
+        { message: "profile setup" },
+        { status: 403, headers: { "X-Auth-Next": "/auth/setup" } }
+      ),
+      Response.json({ message: "initialization pending" }, { status: 403 }),
+      Response.json({ message: "rate limited" }, { status: 429 }),
+      Response.json({ data: null }),
+      Response.json({ data: { user: verifiedUser } }),
+    ];
+    const fetchSpy = vi.spyOn(window, "fetch");
+    for (const response of responses) fetchSpy.mockResolvedValueOnce(response);
+    const onVerified = vi.fn();
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.authLoading).toBe(false));
+
+    for (const requests of [2, 3, 4, 5]) {
+      act(() => result.current.retry(onVerified));
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(requests));
+      await waitFor(() => expect(result.current.authLoading).toBe(false));
+      expect(onVerified).not.toHaveBeenCalled();
+    }
+    act(() => result.current.retry(onVerified));
+    await waitFor(() => expect(result.current.authLoading).toBe(false));
+    expect(onVerified).toHaveBeenCalledOnce();
+    expect(result.current.user).toEqual(verifiedUser);
   });
 
   it.each([

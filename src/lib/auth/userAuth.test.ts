@@ -37,6 +37,7 @@ beforeEach(() => {
 describe("SDK principal and business guards", () => {
   it("ignores legacy cookies when the SDK reports anonymous", async () => {
     expect((await requireAuth()).status).toBe("unauthenticated");
+    expect((await hasTodoRoles()).status).toBe("unauthenticated");
     expect(state.ready).not.toHaveBeenCalled();
   });
   it("keeps missing business mapping forbidden", async () => {
@@ -57,9 +58,10 @@ describe("SDK principal and business guards", () => {
     expect((await resolveAccountUser()).status).toBe("success");
     expect((await requireAuth()).status).toBe("temporary_failure");
   });
-  it("does not grant ordinary users ROOT/Todo/Blog permissions", async () => {
+  it("allows ordinary users into Todo with their own verified business identity", async () => {
     state.principal.mockResolvedValue({ status: "authenticated", user });
-    for (const guard of [hasBlogRoles, hasTodoRoles, hasRootRole])
+    await expect(hasTodoRoles()).resolves.toEqual({ status: "success", data: user });
+    for (const guard of [hasBlogRoles, hasRootRole])
       expect((await guard()).status).toBe("forbidden");
   });
   it("keeps the authenticated business ID and permits ROOT after readiness", async () => {

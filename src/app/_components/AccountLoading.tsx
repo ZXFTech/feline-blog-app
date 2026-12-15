@@ -1,4 +1,5 @@
-import { AppLoadingState, AppStatus } from "@/components/AppStatus";
+import { AppLoadingState } from "@/components/AppStatus";
+import { AuthFrame } from "@/components/Auth/AuthFrame";
 import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 import { accountPageTitle } from "@/lib/auth/account-page-title";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,7 @@ export function AccountLoading({ pathname, message }: AccountLoadingProps) {
 
   const profile = pathname === "/profile";
   return (
-    <AppStatus title={title}>
+    <AuthFrame title={title} variant={profile ? "settings" : "default"} showNavigation={false}>
       <LoadingStatus>{message}</LoadingStatus>
       <div
         aria-busy="true"
@@ -100,6 +101,6 @@ export function AccountLoading({ pathname, message }: AccountLoadingProps) {
           </div>
         )}
       </div>
-    </AppStatus>
+    </AuthFrame>
   );
 }

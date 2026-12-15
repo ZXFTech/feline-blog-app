@@ -17,9 +17,9 @@ const signedInUser: CtxUser = {
 };
 
 function CurrentUser() {
-  const { authEnabled, user } = useCtxAuth();
+  const { authEnabled, hasSession, user } = useCtxAuth();
   return (
-    <output>
+    <output data-has-session={hasSession}>
       {authEnabled ? "认证启用" : "认证停用"}:{user ? `${user.id}:${user.email}` : "未登录"}
     </output>
   );
@@ -55,7 +55,7 @@ describe("AuthProviders", () => {
         <CurrentUser />
       </AuthProviders>
     );
-    expect(screen.getByText("认证停用:未登录")).toBeInTheDocument();
+    expect(screen.getByText("认证停用:未登录")).toHaveAttribute("data-has-session", "true");
   });
 
   it("covers: Album AC-1, restores the in-memory session after leaving Album", () => {

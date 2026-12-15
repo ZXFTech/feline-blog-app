@@ -26,11 +26,37 @@ test("Album profile and logout fixtures perform no auth or data requests", async
       authRequests.push(new URL(request.url()).pathname);
   });
   await page.goto("/album?component=sdk-auth");
+  const account = page.getByRole("heading", { name: "账号与安全", exact: true }).locator("..");
+  const emails = account.getByRole("heading", { name: "邮箱", exact: true }).locator("..");
+  const confirm = emails.getByRole("button", { name: "确认当前邮箱", exact: true });
+  const confirmation = emails.locator("details").filter({ hasText: "重新确认联系邮箱" });
+  await expect(emails.getByText("previous.reader@example.test", { exact: true })).toBeVisible();
+  await expect(account.getByRole("button", { name: "检查会话状态" })).toBeEnabled();
+  await expect(confirmation).toHaveAttribute("open", "");
+  await expect(confirm).toBeDisabled();
+  const confirmationSummary = confirmation.getByText("重新确认联系邮箱", { exact: true });
+  await confirmationSummary.focus();
+  await confirmationSummary.press("Enter");
+  await expect(confirm).toBeHidden();
+  await expect(emails.getByText("previous.reader@example.test", { exact: true })).toBeVisible();
+  await confirmationSummary.press("Enter");
+  await expect(confirm).toBeDisabled();
+  await emails
+    .getByRole("checkbox", { name: "我确认将此邮箱保存为博客联系邮箱", exact: true })
+    .check();
+  await confirm.click();
+  await expect(confirmation).not.toHaveAttribute("open", "");
+  await expect(confirmationSummary).toBeFocused();
+  await expect(confirm).toBeHidden();
+  await expect(emails.getByRole("status")).toContainText("确认");
+  await expect(emails.getByText("account.reader@example.test", { exact: true })).toHaveCount(2);
+
   const form = page
     .locator("form")
     .filter({ has: page.getByRole("button", { name: "完成博客资料" }) });
   await expect(form).toBeVisible();
   await form.getByLabel("博客昵称", { exact: true }).fill("本地读者");
+  await expect(form.getByRole("button", { name: "完成博客资料" })).toBeDisabled();
   await form
     .getByRole("checkbox", { name: "我确认将此邮箱保存为博客联系邮箱", exact: true })
     .check();

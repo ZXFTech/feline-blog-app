@@ -1,10 +1,44 @@
-// A dependency-free service error document. A rewritten App Router page resets the HTTP status.
-// Keep this response independent of React, authentication, storage, scripts and external assets.
-const document = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>业务维护中 · neon cat</title><style>
-:root{font-family:ui-sans-serif,system-ui,sans-serif;color-scheme:light dark}body{margin:0;min-height:100svh;display:grid;place-items:center;background:Canvas;color:CanvasText}main{box-sizing:border-box;width:min(42rem,100%);padding:var(--spacing-panel-inset-default,2rem)}section{padding:var(--spacing-panel-inset-default,2rem);border:1px solid GrayText;border-radius:1rem}p{line-height:1.7}nav{display:flex;flex-wrap:wrap;gap:1rem;margin-top:1.5rem}a{color:LinkText;text-underline-offset:.25em}a:focus-visible{outline:2px solid currentColor;outline-offset:5px}small{letter-spacing:.08em}
-</style></head><body><main><section aria-labelledby="maintenance-title"><small>NEON CAT · 账号与安全</small><h1 id="maintenance-title">业务维护中</h1><p role="status">暂时无法访问业务内容。你仍可登录、检查账号或完成允许的资料确认。</p><nav aria-label="账号操作"><a href="/login">前往登录</a><a href="/profile">检查账号状态</a><a href="/album">浏览组件展示</a></nav></section></main></body></html>`;
-export function maintenanceResponse() {
-  return new Response(document, {
+import {
+  maintenanceAccountAction,
+  maintenanceLoginAction,
+  maintenanceTitle,
+} from "./maintenance-content";
+
+// A rewritten App Router page resets the HTTP status. This document is served directly.
+function maintenanceDocument(showAccountEntry: boolean) {
+  const actions = showAccountEntry
+    ? [maintenanceLoginAction, maintenanceAccountAction]
+    : [maintenanceLoginAction];
+  const links = actions.map(({ href, label }) => `<a href="${href}">${label}</a>`).join("");
+
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>${maintenanceTitle} · neon cat</title>
+  <style>
+    :root { font-family: ui-sans-serif, system-ui, sans-serif; color-scheme: light dark; }
+    body { margin: 0; background: Canvas; color: CanvasText; }
+    main { box-sizing: border-box; max-width: 36rem; margin: 0 auto; padding: 1.5rem .75rem; }
+    h1 { margin: 0 0 .5rem; font-size: 1.5rem; font-weight: 600; }
+    nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+    a { color: LinkText; padding: .5rem; text-underline-offset: .25em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>${maintenanceTitle}</h1>
+    <nav aria-label="账号操作">${links}</nav>
+  </main>
+</body>
+</html>`;
+}
+
+export function maintenanceResponse(showAccountEntry = false) {
+  return new Response(maintenanceDocument(showAccountEntry), {
     status: 503,
     headers: {
       "Content-Type": "text/html; charset=utf-8",

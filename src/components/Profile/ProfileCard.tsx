@@ -50,7 +50,7 @@ export const ProfileCard = () => {
         <LogoNextjs className="h-3" />
         <div className="flex gap-1">
           <LogoVue className="h-5" />
-          <span className="vue-color">Vue.js</span>
+          <span className="text-foreground">Vue.js</span>
         </div>
         <LogoNodejs className="h-7" />
         <LogoTailwind className="h-4" />
@@ -58,7 +58,7 @@ export const ProfileCard = () => {
         <LogoMysql className="h-6" />
         <div className="flex gap-1">
           <LogoUniApp className="h-5 w-4" />
-          <span className="uni-app-color">uni-app</span>
+          <span className="text-foreground">uni-app</span>
         </div>
       </div>
       <div className="dedication   rounded-lg flex flex-col items-center justify-center text-sm text-white! relative">

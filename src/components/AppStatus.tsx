@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
+import { AccountEntry } from "@/components/Auth/AccountEntry";
 import Content from "@/components/Content";
 import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
+import { StyledLink } from "@/components/ui/styled-link";
+import {
+  maintenanceAccountAction,
+  maintenanceLoginAction,
+  maintenanceTitle,
+} from "@/lib/auth/sdk/maintenance-content";
 
 export function AppStatus({ title, children }: { title?: string; children: ReactNode }) {
   return (
@@ -35,6 +42,19 @@ export function AppLoadingState({
           </>
         )}
       </div>
+    </AppStatus>
+  );
+}
+
+export function BusinessMaintenanceState() {
+  return (
+    <AppStatus title={maintenanceTitle}>
+      <nav aria-label="账号操作" className="flex flex-wrap items-start gap-panel-gap-default">
+        <StyledLink href={maintenanceLoginAction.href} variant="primary">
+          {maintenanceLoginAction.label}
+        </StyledLink>
+        <AccountEntry>{maintenanceAccountAction.label}</AccountEntry>
+      </nav>
     </AppStatus>
   );
 }

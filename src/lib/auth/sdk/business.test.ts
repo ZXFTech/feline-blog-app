@@ -1,13 +1,19 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Identity } from "@user-center/next-better-auth/server";
-const mocks = vi.hoisted(() => ({ user: vi.fn(), state: vi.fn(), configuration: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  user: vi.fn(),
+  state: vi.fn(),
+  configuration: vi.fn(),
+  schema: vi.fn(),
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@/db/client", () => ({
   default: { user: { findUnique: mocks.user }, authInstallState: { findUnique: mocks.state } },
 }));
 vi.mock("@/lib/auth/sdk/config", () => ({
   getSdkConfiguration: mocks.configuration,
+  getSdkDatabaseSchema: mocks.schema,
 }));
 import {
   assertBusinessReady,
@@ -15,7 +21,12 @@ import {
   readInstallation,
   resolveBusinessUser,
 } from "./business";
-import { localActivationEvidence, onlineLocalBinding } from "./online-local";
+import {
+  actualDevelopmentActivationEvidence,
+  actualDevelopmentBinding,
+  localActivationEvidence,
+  onlineLocalBinding,
+} from "./online-local";
 const identity: Identity = {
   issuer: "https://center.example.test/api/auth",
   subject: "subject",
@@ -55,6 +66,7 @@ beforeEach(() => {
   mocks.user.mockResolvedValue(row());
   mocks.state.mockResolvedValue(ready());
   mocks.configuration.mockReturnValue({ manifest: { issuer: identity.issuer } });
+  mocks.schema.mockReturnValue("public");
 });
 it("maps only the stable auth user ID and confirmed business columns", async () => {
   const result = await resolveBusinessUser(identity, {
@@ -154,4 +166,39 @@ it("limits initialization account access without granting a role by email", asyn
       { ...identity, authUserId: "other-user" }
     )
   ).toThrow("INITIALIZATION_PENDING");
+});
+it("accepts only actual-development evidence on the actual-development namespace", async () => {
+  const binding = actualDevelopmentBinding;
+  mocks.configuration.mockReturnValue({
+    environment: { runtimeEnvironment: "development", targetEnvironment: "production" },
+    manifest: {
+      issuer: binding.issuer,
+      platformOrigin: binding.origin,
+      sessionSecretEnv: binding.sessionSecretEnv,
+      clientSecretEnv: binding.clientSecretEnv,
+    },
+    database: {
+      hostname: binding.databaseHost,
+      port: binding.databasePort,
+      database: binding.database,
+      username: binding.runtimeRole,
+      urlEnv: binding.databaseUrlEnv,
+    },
+  });
+  const local = {
+    ...ready(),
+    phase: "ready_local",
+    rootIssuer: binding.issuer,
+    restoreRunId: null,
+    restoreRun: null,
+    activationPlanDigest: null,
+    activationEvidenceRef: actualDevelopmentActivationEvidence,
+    activationEvidenceSha256: "b".repeat(64),
+  };
+  mocks.state.mockResolvedValue(local);
+  await expect(assertBusinessReady()).rejects.toThrow("AUTH_UNAVAILABLE");
+  mocks.schema.mockReturnValue(binding.schema);
+  await expect(assertBusinessReady()).resolves.toBeUndefined();
+  mocks.state.mockResolvedValue({ ...local, activationEvidenceRef: localActivationEvidence });
+  await expect(assertBusinessReady()).rejects.toThrow("AUTH_UNAVAILABLE");
 });

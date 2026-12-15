@@ -16,6 +16,7 @@ export interface CtxUser {
 
 type AuthContextType = {
   authEnabled: boolean;
+  hasSession: boolean;
   user: CtxUser | null;
   setUser: (u: CtxUser | null) => void;
   authUnavailable: boolean;
@@ -48,6 +49,7 @@ function AuthProviders({
     <Provider
       value={{
         authEnabled,
+        hasSession: Boolean(sessionUser),
         user,
         setUser,
         authUnavailable,

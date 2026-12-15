@@ -159,7 +159,7 @@ SDK authBasePath 使用 `/api/auth`，只公开 SDK 的 POST sign-in/social、GE
 
 returnTo fallback 为 `/profile`，精确允许 `/`、`/profile`、`/todo`、`/tomato`、`/blog/new`、`/checklists`，按段允许 `/blog/edit`、`/checklists` 前缀；query 键初始为空。未提供使用 fallback，非法值拒绝。资料页的继续目标由宿主再次校验，不把浏览器提供的协议参数透传 SDK。
 
-页面默认服务端组件，仅按钮和表单交互使用客户端。复用 Content、NeuPanel 和现有主题；覆盖匿名、资料未完成、维护中、处理中、依赖失败、退出未确认及恢复后的成功状态。新界面同步安全 Album 场景。登录/资料界面不展示数据库、适配器或运维细节。
+页面默认服务端组件，仅按钮和表单交互使用客户端。复用 Content 和现有主题，AuthFrame 使用普通布局容器和现有间距 token；覆盖匿名、资料未完成、维护中、处理中、依赖失败、退出未确认及恢复后的成功状态。新界面同步安全 Album 场景。登录/资料界面不展示数据库、适配器或运维细节。
 
 所有宿主写入口重新验证 Origin、同源请求、服务端身份及严格 DTO，拒绝跨源和多余字段；JSON 接口只接受 application/json，跨站表单不能写入。SDK 内部 CSRF 不被关闭。资料操作按当前 authUserId 及可信 IP 限流，不直接复用绑定旧 browser epoch 的 CSRF 实现。限流状态采用数据库桶，匿名/资料/维护相关请求的建议上限为每 IP 20 次/分钟、每用户资料提交 5 次/分钟，超出返回 429 和 Retry-After。
 

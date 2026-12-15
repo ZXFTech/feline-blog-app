@@ -5,6 +5,11 @@ import logger from "@/lib/logger/Logger";
 import { actionResult } from "@/lib/server/actionResult";
 import { safeErrorContext } from "@/lib/server/error";
 import { parseDateOnly, parseString } from "@/lib/server/validation";
+import {
+  POSTGRES_INTEGER_MAX,
+  WORKOUT_NAME_MAX_LENGTH,
+  WORKOUT_SET_COUNT_MAX,
+} from "@/lib/daily/workout-input";
 import db from "@/db/client";
 
 export type DailyStatus = {
@@ -25,12 +30,12 @@ export type DailyStatus = {
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
-function nonNegativeNumber(value: unknown) {
+function nonNegativeNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 function nonNegativeInteger(value: unknown) {
-  return nonNegativeNumber(value) && Number.isInteger(value);
+  return nonNegativeNumber(value) && Number.isInteger(value) && value <= POSTGRES_INTEGER_MAX;
 }
 
 function parseDailyInput(input: unknown): DailyStatus | null {
@@ -44,8 +49,9 @@ function parseDailyInput(input: unknown): DailyStatus | null {
   for (const value of (record.workouts as unknown[] | undefined) ?? []) {
     if (!value || typeof value !== "object") return null;
     const workout = value as Record<string, unknown>;
-    const name = parseString(workout.name, { label: "训练名称", max: 191 });
-    if (!name || !Array.isArray(workout.sets)) return null;
+    const name = parseString(workout.name, { label: "训练名称", max: WORKOUT_NAME_MAX_LENGTH });
+    if (!name || !Array.isArray(workout.sets) || workout.sets.length > WORKOUT_SET_COUNT_MAX)
+      return null;
     const sets: NonNullable<DailyStatus["workouts"]>[number]["sets"] = [];
     for (const setValue of workout.sets) {
       if (!setValue || typeof setValue !== "object") return null;

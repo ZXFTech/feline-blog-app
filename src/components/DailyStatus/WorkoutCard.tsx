@@ -1,7 +1,7 @@
 import { Dumbbell, Flame, Logs, TimerIcon } from "lucide-react";
 import NeuTag from "@/components/Tag";
 import { NeuSurface } from "@/components/ui/neu-surface";
-import { WorkoutData } from "@/app/daily/page";
+import type { WorkoutData } from "@/app/daily/page";
 
 interface Props {
   data: WorkoutData;
@@ -9,40 +9,38 @@ interface Props {
 
 function WorkoutCard({ data }: Props) {
   return (
-    <div className="p-2 ">
-      <NeuTag className="mb-4!">{data.name}</NeuTag>
-      <div className="flex gap-4 flex-wrap">
-        {data.sets.map((s, i) => (
+    <div className="min-w-0 space-y-3 p-[var(--spacing-panel-inset-default)]">
+      <NeuTag className="max-w-full [&>span]:whitespace-normal [&>span]:wrap-anywhere">
+        {data.name}
+      </NeuTag>
+      <div className="flex flex-wrap gap-[var(--spacing-panel-gap-default)]">
+        {data.sets.map((set, index) => (
           <NeuSurface
             elevation="raised"
-            key={s.calories + "_" + i}
-            className="border p-2 rounded-md flex gap-2"
+            radius="md"
+            key={index}
+            className="grid max-w-full grid-cols-2 gap-x-3 gap-y-2 p-[var(--spacing-panel-inset-default)]"
           >
-            <div>
-              <div className="flex gap-1 items-center mb-2">
-                <TimerIcon className="text-sky-500" size="16"></TimerIcon>
-                <span className="text-sky-500 whitespace-nowrap">{s.duration} min</span>
-              </div>
-
-              <div className="flex gap-1 items-center">
-                <Flame size={16} className="text-orange-700" />
-                <span className="text-orange-700 whitespace-nowrap">{s.calories} kcal</span>
-              </div>
+            <div className="flex items-center gap-1">
+              <TimerIcon aria-hidden="true" className="shrink-0" size={16} />
+              <span className="min-w-0 wrap-anywhere">{set.duration} 分钟</span>
             </div>
-            <div>
-              {s.duration ? (
-                <div className="flex gap-1 items-center mb-2">
-                  <Logs size={16} className="text-pink-800" />
-                  <span className="text-pink-800 whitespace-nowrap">{s.duration} 次</span>
-                </div>
-              ) : null}
-              {s.duration ? (
-                <div className="flex gap-1 items-center">
-                  <Dumbbell size={16} className="text-indigo-800" />
-                  <span className="text-indigo-800 whitespace-nowrap">{s.duration} kg</span>
-                </div>
-              ) : null}
+            <div className="flex items-center gap-1">
+              <Flame aria-hidden="true" className="shrink-0" size={16} />
+              <span className="min-w-0 wrap-anywhere">{set.calories} 千卡</span>
             </div>
+            {set.reps != null && set.reps > 0 ? (
+              <div className="flex items-center gap-1">
+                <Logs aria-hidden="true" className="shrink-0" size={16} />
+                <span className="min-w-0 wrap-anywhere">{set.reps} 次</span>
+              </div>
+            ) : null}
+            {set.weight != null ? (
+              <div className="flex items-center gap-1">
+                <Dumbbell aria-hidden="true" className="shrink-0" size={16} />
+                <span className="min-w-0 wrap-anywhere">{set.weight} kg</span>
+              </div>
+            ) : null}
           </NeuSurface>
         ))}
       </div>

@@ -1,240 +1,306 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import Modal from "@/components/Modal";
-import { InputField } from "@/components/ui/input-field";
-import Switch from "@/components/ToggleSwitch";
+import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  POSTGRES_INTEGER_MAX,
+  WORKOUT_NAME_MAX_LENGTH,
+  WORKOUT_SET_COUNT_MAX,
+} from "@/lib/daily/workout-input";
+import { codePointLength } from "@/lib/server/validation";
 
 export interface WorkoutItemData {
-  workoutItemName?: string;
-  reps?: number;
-  sets?: number;
-  notes?: string;
+  workoutType: "strength" | "cardio";
+  workoutItemName: string;
+  reps: number;
+  sets: number;
   duration_minutes: number;
   calories_burned: number;
   weight_kg?: number;
 }
 
-interface AddSessionModalProps {
+interface WorkoutEditorProps {
   visible: boolean;
   date: string;
   error?: string;
   onClose: () => void;
   onSubmit: (data: WorkoutItemData) => void;
   loading?: boolean;
+  closeDisabled?: boolean;
   submitDisabled?: boolean;
   verificationFeedback?: ReactNode;
-  activityName?: string;
+  returnFocus?: () => HTMLElement | null;
+}
+
+type NumberField = "duration_minutes" | "calories_burned" | "reps" | "sets" | "weight_kg";
+type InputName = "workoutItemName" | NumberField;
+type Errors = Partial<Record<InputName, string>>;
+
+interface NumberFieldRules {
+  label: string;
+  initial?: number;
+  min?: number;
+  max?: number;
+  optional?: boolean;
+  step?: "any";
+}
+
+const numberFields: Record<NumberField, NumberFieldRules> = {
+  duration_minutes: { label: "时长 (分钟)", initial: 30, max: POSTGRES_INTEGER_MAX },
+  calories_burned: { label: "消耗 (kcal)", initial: 300, max: POSTGRES_INTEGER_MAX },
+  reps: { label: "每组次数", initial: 20, max: POSTGRES_INTEGER_MAX },
+  sets: { label: "组数", initial: 2, min: 1, max: WORKOUT_SET_COUNT_MAX },
+  weight_kg: { label: "重量 (kg，可选)", step: "any", optional: true },
+};
+
+const workoutTypes = [
+  { value: "strength", label: "力量训练" },
+  { value: "cardio", label: "有氧训练" },
+] as const;
+
+type WorkoutFormProps = Pick<
+  WorkoutEditorProps,
+  "error" | "onSubmit" | "loading" | "submitDisabled" | "verificationFeedback"
+> & {
+  closeDisabled: boolean;
+  nameInput: RefObject<HTMLInputElement | null>;
+};
+
+function WorkoutForm({
+  error,
+  onSubmit,
+  loading,
+  closeDisabled,
+  submitDisabled,
+  verificationFeedback,
+  nameInput,
+}: WorkoutFormProps) {
+  const formId = useId();
+  const [workoutType, setWorkoutType] = useState<WorkoutItemData["workoutType"]>("strength");
+  const [errors, setErrors] = useState<Errors>({});
+  const cardio = workoutType === "cardio";
+
+  function clearFieldError(name: InputName) {
+    if (errors[name]) setErrors((current) => ({ ...current, [name]: undefined }));
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (closeDisabled || submitDisabled) return;
+
+    const form = event.currentTarget;
+    const nextErrors: Errors = {};
+    const workoutItemName = nameInput.current?.value.trim() ?? "";
+
+    if (!workoutItemName) nextErrors.workoutItemName = "请输入项目名称";
+    else if (codePointLength(workoutItemName) > WORKOUT_NAME_MAX_LENGTH) {
+      nextErrors.workoutItemName = `项目名称最多 ${WORKOUT_NAME_MAX_LENGTH} 个字符`;
+    }
+
+    function readNumber(name: NumberField) {
+      const input = form.elements.namedItem(name);
+      if (!(input instanceof HTMLInputElement)) return undefined;
+      const { badInput, rangeOverflow, rangeUnderflow, stepMismatch, valueMissing } =
+        input.validity;
+
+      if (badInput) nextErrors[name] = "请输入有效数字";
+      else if (valueMissing) nextErrors[name] = "请输入数值";
+      else if (rangeUnderflow) nextErrors[name] = `请输入不小于 ${input.min} 的数值`;
+      else if (rangeOverflow) nextErrors[name] = `请输入不大于 ${input.max} 的数值`;
+      else if (stepMismatch) nextErrors[name] = "请输入整数";
+
+      return input.value ? input.valueAsNumber : undefined;
+    }
+
+    const duration = readNumber("duration_minutes");
+    const calories = readNumber("calories_burned");
+    const reps = cardio ? 0 : readNumber("reps");
+    const sets = cardio ? 1 : readNumber("sets");
+    const weight = cardio ? undefined : readNumber("weight_kg");
+
+    setErrors(nextErrors);
+    const firstError = Object.keys(nextErrors)[0];
+    if (firstError) {
+      const input = form.elements.namedItem(firstError);
+      if (input instanceof HTMLInputElement) input.focus();
+      return;
+    }
+    if (
+      duration === undefined ||
+      calories === undefined ||
+      reps === undefined ||
+      sets === undefined
+    ) {
+      return;
+    }
+
+    onSubmit({
+      workoutType,
+      workoutItemName,
+      duration_minutes: duration,
+      calories_burned: calories,
+      reps,
+      sets,
+      weight_kg: weight,
+    });
+  }
+
+  function numberField(name: NumberField, labelOverride?: string) {
+    const { label, initial, min = 0, max, optional, step = 1 } = numberFields[name];
+    const id = `${formId}-${name}`;
+    const fieldError = errors[name];
+
+    return (
+      <Field className="min-w-0 gap-1.5" data-invalid={Boolean(fieldError)}>
+        <FieldLabel htmlFor={id}>{labelOverride ?? label}</FieldLabel>
+        <Input
+          id={id}
+          name={name}
+          type="number"
+          min={min}
+          max={max}
+          step={step}
+          required={!optional}
+          defaultValue={initial}
+          aria-invalid={fieldError ? true : undefined}
+          aria-describedby={fieldError ? `${id}-error` : undefined}
+          onChange={() => clearFieldError(name)}
+        />
+        <FieldError id={`${id}-error`}>{fieldError}</FieldError>
+      </Field>
+    );
+  }
+
+  const nameId = `${formId}-name`;
+
+  return (
+    <form className="flex min-w-0 flex-col gap-3" noValidate onSubmit={handleSubmit}>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {verificationFeedback}
+      <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" disabled={closeDisabled}>
+        <Field className="gap-1.5" data-invalid={Boolean(errors.workoutItemName)}>
+          <FieldLabel htmlFor={nameId}>项目名称</FieldLabel>
+          <Input
+            ref={nameInput}
+            id={nameId}
+            name="workoutItemName"
+            required
+            defaultValue="全身锻炼"
+            aria-invalid={errors.workoutItemName ? true : undefined}
+            aria-describedby={errors.workoutItemName ? `${nameId}-error` : undefined}
+            onChange={() => clearFieldError("workoutItemName")}
+          />
+          <FieldError id={`${nameId}-error`}>{errors.workoutItemName}</FieldError>
+        </Field>
+
+        <FieldSet className="gap-0">
+          <FieldLegend variant="label" className="mb-1.5">
+            训练类型
+          </FieldLegend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {workoutTypes.map(({ value, label }) => (
+              <label key={value} className="inline-flex items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="workoutType"
+                  value={value}
+                  checked={workoutType === value}
+                  onChange={() => setWorkoutType(value)}
+                  className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </FieldSet>
+
+        <div className="grid gap-3 min-[24rem]:grid-cols-2">
+          {numberField("duration_minutes", cardio ? "时长 (分钟)" : "每组时长 (分钟)")}
+          {numberField("calories_burned", cardio ? "消耗 (kcal)" : "每组消耗 (kcal)")}
+        </div>
+
+        <fieldset hidden={cardio} disabled={cardio} className="m-0 min-w-0 border-0 p-0">
+          <div className="grid gap-3 min-[24rem]:grid-cols-2 sm:grid-cols-3">
+            {numberField("reps")}
+            {numberField("sets")}
+            {numberField("weight_kg")}
+          </div>
+        </fieldset>
+      </fieldset>
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button render={<DialogClose />} type="button" disabled={closeDisabled}>
+          取消
+        </Button>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={loading}
+          disabled={submitDisabled || closeDisabled}
+        >
+          添加训练
+        </Button>
+      </div>
+    </form>
+  );
 }
 
 export default function WorkoutEditor({
   visible,
   date,
-  error,
   onClose,
-  onSubmit,
   loading = false,
-  submitDisabled,
-  verificationFeedback,
-}: AddSessionModalProps) {
-  const [formData, setFormData] = useState<Partial<WorkoutItemData>>({});
-
-  const defaultValue = {
-    workoutItemName: "全身锻练",
-    calories_burned: 300,
-    reps: 20,
-    sets: 2,
-    duration_minutes: 30,
-    notes: "状态不错，继续加油！",
-    weight_kg: 10,
-  };
-
-  const [workoutType, setWorkoutType] = useState(true);
-
-  const handleSubmit = () => {
-    onSubmit({
-      reps: formData.reps ?? defaultValue.reps,
-      sets: formData.sets ?? defaultValue.sets,
-      workoutItemName: formData.workoutItemName || defaultValue.workoutItemName,
-      notes: formData.notes || defaultValue.notes,
-      duration_minutes: formData.duration_minutes ?? defaultValue.duration_minutes,
-      calories_burned: formData.calories_burned ?? defaultValue.calories_burned,
-      weight_kg: workoutType ? formData.weight_kg : undefined,
-    });
-  };
-
-  if (!visible) return null;
+  closeDisabled = false,
+  returnFocus,
+  ...formProps
+}: WorkoutEditorProps) {
+  const nameInput = useRef<HTMLInputElement>(null);
+  const busy = loading || closeDisabled;
 
   return (
-    <Modal
-      visible={visible}
-      onClose={onClose}
-      onOk={handleSubmit}
-      okDisabled={submitDisabled}
-      okLoading={loading}
-      okText="添加训练"
-      title={`添加训练记录 · ${date}`}
+    <Dialog
+      open={visible}
+      onOpenChange={(open, event) => {
+        if (open) return;
+        if (busy) event.cancel();
+        else onClose();
+      }}
     >
-      <div className="flex flex-col gap-2">
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-        {verificationFeedback}
-        <div>
-          <label
-            htmlFor="workout-item-name"
-            className="block text-sm font-medium text-foreground mb-2"
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto"
+        initialFocus={nameInput}
+        finalFocus={returnFocus}
+      >
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <DialogTitle className="text-lg font-semibold">添加训练记录 · {date}</DialogTitle>
+          <Button
+            type="button"
+            size="icon"
+            render={<DialogClose />}
+            aria-label="关闭"
+            disabled={busy}
           >
-            项目名称
-          </label>
-          <InputField
-            disabled={loading}
-            id="workout-item-name"
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                workoutItemName: e.target.value,
-              })
-            }
-            placeholder={defaultValue.workoutItemName}
-            className="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+            <X aria-hidden="true" />
+          </Button>
+        </div>
+        {visible ? (
+          <WorkoutForm
+            key={date}
+            nameInput={nameInput}
+            loading={loading}
+            closeDisabled={busy}
+            {...formProps}
           />
-        </div>
-        <div>
-          <Switch
-            disabled={loading}
-            checked={workoutType}
-            onChange={(checked) => setWorkoutType(checked)}
-            label={workoutType ? "力量训练" : "有氧训练"}
-          />
-        </div>
-        <div className="flex gap-3">
-          <div className="grow">
-            <label
-              htmlFor="workout-duration"
-              className="block text-sm font-medium text-foreground mb-2"
-            >
-              时长 (分钟)
-            </label>
-            <InputField
-              id="workout-duration"
-              type="number"
-              disabled={loading}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  duration_minutes: e.target.value === "" ? undefined : Number(e.target.value),
-                })
-              }
-              placeholder={defaultValue.duration_minutes + ""}
-              className="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-          <div className="grow">
-            <label
-              htmlFor="workout-calories"
-              className="block text-sm font-medium text-foreground mb-2"
-            >
-              消耗 (kcal)
-            </label>
-            <InputField
-              id="workout-calories"
-              type="number"
-              disabled={loading}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  calories_burned: e.target.value === "" ? undefined : Number(e.target.value),
-                })
-              }
-              placeholder={defaultValue.calories_burned + ""}
-              className="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-        </div>
-
-        {workoutType === true ? (
-          <div className="flex gap-3">
-            <div className="grow">
-              <label
-                htmlFor="workout-reps"
-                className="block text-sm font-medium text-foreground mb-2"
-              >
-                次数
-              </label>
-              <InputField
-                id="workout-reps"
-                type="number"
-                disabled={loading}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    reps: e.target.value === "" ? undefined : Number(e.target.value),
-                  })
-                }
-                placeholder={defaultValue.reps + ""}
-              />
-            </div>
-            <div className="grow">
-              <label
-                htmlFor="workout-sets"
-                className="block text-sm font-medium text-foreground mb-2"
-              >
-                组数
-              </label>
-              <InputField
-                id="workout-sets"
-                type="number"
-                disabled={loading}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    sets: e.target.value === "" ? undefined : Number(e.target.value),
-                  })
-                }
-                placeholder={defaultValue.sets + ""}
-              />
-            </div>
-            <div className="grow">
-              <label
-                htmlFor="workout-weight"
-                className="block text-sm font-medium text-foreground mb-2"
-              >
-                重量 (kg)
-              </label>
-              <InputField
-                id="workout-weight"
-                type="number"
-                disabled={loading}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    weight_kg: e.target.value === "" ? undefined : Number(e.target.value),
-                  })
-                }
-                placeholder={defaultValue.weight_kg + ""}
-              />
-            </div>
-          </div>
         ) : null}
-
-        <div>
-          <label htmlFor="workout-notes" className="block text-sm font-medium text-foreground mb-2">
-            备注
-          </label>
-          <InputField
-            id="workout-notes"
-            multiline
-            disabled={loading}
-            onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-            placeholder={defaultValue.notes}
-            rows={3}
-            className="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-          />
-        </div>
-      </div>
-    </Modal>
+      </DialogContent>
+    </Dialog>
   );
 }

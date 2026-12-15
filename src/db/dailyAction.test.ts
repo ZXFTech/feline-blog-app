@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { POSTGRES_INTEGER_MAX, WORKOUT_SET_COUNT_MAX } from "@/lib/daily/workout-input";
 
 const mocks = vi.hoisted(() => ({
   hasRootRole: vi.fn(),
@@ -45,9 +46,19 @@ describe("daily actions", () => {
   });
 
   it("AC-7 validates nested workout numeric boundaries", async () => {
-    const invalid = { date: "2026-01-01", workouts: [{ name: "run", sets: [{ duration: -1 }] }] };
+    const input = (sets: { duration: number }[]) => ({
+      date: "2026-01-01",
+      workouts: [{ name: "run", sets }],
+    });
 
-    await expect(updateDailyStatus(invalid)).resolves.toMatchObject({ status: "invalid_input" });
+    for (const sets of [
+      [{ duration: -1 }],
+      [{ duration: 1.5 }],
+      [{ duration: POSTGRES_INTEGER_MAX + 1 }],
+      Array.from({ length: WORKOUT_SET_COUNT_MAX + 1 }, () => ({ duration: 1 })),
+    ]) {
+      await expect(updateDailyStatus(input(sets))).resolves.toMatchObject({ status: "invalid_input" });
+    }
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 

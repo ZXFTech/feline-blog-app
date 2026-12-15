@@ -1,0 +1,3 @@
+export const WORKOUT_NAME_MAX_LENGTH = 191;
+export const WORKOUT_SET_COUNT_MAX = 1_000;
+export const POSTGRES_INTEGER_MAX = 2_147_483_647;

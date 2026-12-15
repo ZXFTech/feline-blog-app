@@ -1,27 +1,24 @@
-import React from "react";
 import type { DailyData } from "@/app/daily/page";
 import { NeuSurface } from "@/components/ui/neu-surface";
 import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 import WorkoutCard from "./WorkoutCard";
 import Tag from "@/components/Tag";
-import dayjs from "dayjs";
 
 interface Props {
   dailyData?: DailyData | null;
   loading: boolean;
 }
 
+const emptyTraining = "所选日期暂无训练";
+
 export function DailySummarySkeleton() {
   return (
-    <NeuSurface elevation="flat">
+    <NeuSurface elevation="flat" className="p-[var(--spacing-panel-inset-default)]">
       <LoadingStatus>正在读取当天训练记录…</LoadingStatus>
       <div aria-busy="true" className="space-y-3">
-        <div className="flex flex-wrap justify-between gap-1">
-          <Skeleton className="h-6 w-36" />
-          <div className="flex items-center gap-1">
-            <Skeleton className="h-6 w-12" />
-            <Skeleton className="h-6 w-12" />
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Skeleton className="h-6 w-12" />
+          <Skeleton className="h-6 w-12" />
         </div>
         <div className="w-full max-w-sm space-y-2">
           <Skeleton className="h-4 w-1/2" />
@@ -32,34 +29,30 @@ export function DailySummarySkeleton() {
   );
 }
 
-function DailySummary({ dailyData, loading = false }: Props) {
+function DailySummary({ dailyData, loading }: Props) {
   if (loading) return <DailySummarySkeleton />;
   if (!dailyData) {
-    return <NeuSurface>所选日期暂无训练</NeuSurface>;
+    return <p className="p-[var(--spacing-panel-inset-default)]">{emptyTraining}</p>;
   }
 
-  return (
-    <NeuSurface elevation="flat">
-      <div className="flex justify-between">
-        <Tag>{dayjs(new Date(dailyData.createdAt!)).format("YYYY-MM-DD HH:mm:ss")}</Tag>
-        <div className="flex items-center gap-1 py-1!">
-          {/* <Footprints className="w-4 h-4" /> */}
-          <Tag className="text-slate-700" icon="FootPrint">
-            {dailyData.stepCount}
-          </Tag>
-          {/* <PenLine className="w-4 h-4" /> */}
-          <Tag icon="Border_Color" className="text-slate-700">
-            {dailyData.typingCount}
-          </Tag>
-        </div>
-      </div>
+  const workouts = dailyData.workouts ?? [];
 
-      <div className="flex">
-        {(dailyData.workouts || []).map((w) => {
-          return <WorkoutCard key={w.name} data={w} />;
-        })}
+  return (
+    <div className="space-y-3 p-[var(--spacing-panel-inset-default)]">
+      <div className="flex flex-wrap items-center gap-2">
+        {dailyData.stepCount != null ? <Tag>{dailyData.stepCount} 步</Tag> : null}
+        {dailyData.typingCount != null ? <Tag>键入 {dailyData.typingCount} 次</Tag> : null}
       </div>
-    </NeuSurface>
+      {workouts.length > 0 ? (
+        <div className="flex flex-wrap">
+          {workouts.map((workout) => (
+            <WorkoutCard key={workout.name} data={workout} />
+          ))}
+        </div>
+      ) : (
+        <p>{emptyTraining}</p>
+      )}
+    </div>
   );
 }
 

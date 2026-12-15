@@ -1,18 +1,20 @@
 "use client";
 
-import { getStartOfWeek, WeeklyView } from "@/components/DailyStatus/WeeklyView";
+import { getStartOfWeek, offsetDate, WeeklyView } from "@/components/DailyStatus/WeeklyView";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ProMessage";
 import { getDailyStatus, getDailyRangeStatus, updateDailyStatus } from "@/db/dailyAction";
 import logger from "@/lib/logger/Logger";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import dayjs from "dayjs";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import DailySummary from "@/components/DailyStatus/DailySummary";
 import WorkoutEditor, { type WorkoutItemData } from "@/components/DailyStatus/WorkoutEditor";
 import Content from "@/components/Content";
-import { NeuPanel } from "@/components/ui/neu-panel";
 import { actionResult, type ActionFailure, type ActionResult } from "@/lib/server/actionResult";
+import { parseDateOnly } from "@/lib/server/validation";
+import DailyLoading from "@/app/daily/loading";
 
 export type WorkoutSetData = {
   reps?: number | null;
@@ -68,17 +70,34 @@ function dateKey(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-type ReadState<T> = { key: string; data: T } | { key: string; error: ActionFailure };
+const dateHeading = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long", timeZone: "UTC" });
 
-function previousReadFailure(read: ReadState<unknown> | undefined, resourceKey: string) {
-  if (
-    read &&
-    "error" in read &&
-    read.error.status === "temporary_failure" &&
-    read.key.startsWith(`${resourceKey}:`)
-  ) {
-    return read.error;
-  }
+function todayKey() {
+  return dayjs().format("YYYY-MM-DD");
+}
+
+function subscribeToLocalDate() {
+  return () => {};
+}
+
+type ReadState<T> = { resource: string; revision: number; data?: T; error?: ActionFailure };
+
+function settleRead<T>(
+  previous: ReadState<T> | undefined,
+  resource: string,
+  revision: number,
+  result: ActionResult<T>
+): ReadState<T> {
+  if (result.status === "success") return { resource, revision, data: result.data };
+  return {
+    resource,
+    revision,
+    error: result,
+    data:
+      result.status === "temporary_failure" && previous?.resource === resource
+        ? previous.data
+        : undefined,
+  };
 }
 
 async function readDailyStatus(date: string): Promise<ActionResult<DailyData | null>> {
@@ -92,22 +111,22 @@ async function readDailyStatus(date: string): Promise<ActionResult<DailyData | n
 
 function Daily() {
   const searchParams = useSearchParams();
-  const requestedDate = searchParams.get("date") ?? "";
-  const date = new Date(`${requestedDate}T00:00:00Z`);
-  const selectedDateKey =
-    Number.isFinite(date.getTime()) && dateKey(date) === requestedDate
-      ? requestedDate
-      : dateKey(new Date());
-  const selectedDate = useMemo(() => new Date(`${selectedDateKey}T00:00:00Z`), [selectedDateKey]);
-  const [browsedWeek, setBrowsedWeek] = useState<{ fromDate: string; start: Date }>();
-  const weekStart =
-    browsedWeek?.fromDate === selectedDateKey ? browsedWeek.start : getStartOfWeek(selectedDate);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setUTCDate(weekEnd.getUTCDate() + 6);
+  const localToday = useSyncExternalStore(subscribeToLocalDate, todayKey, () => "");
+  const date = parseDateOnly(searchParams.get("date"));
+  const selectedDateKey = date ? dateKey(date) : localToday;
+  return selectedDateKey ? <DailyTraining selectedDateKey={selectedDateKey} /> : <DailyLoading />;
+}
+
+function DailyTraining({ selectedDateKey }: { selectedDateKey: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const selectedDate = new Date(`${selectedDateKey}T00:00:00Z`);
+  const weekStart = getStartOfWeek(selectedDate);
   const weekStartKey = dateKey(weekStart);
-  const weekEndKey = dateKey(weekEnd);
-  const [refreshCount, setRefreshCount] = useState(0);
-  const [weekRetry, setWeekRetry] = useState(0);
+  const weekEndKey = dateKey(offsetDate(weekStart, 6));
+  const [dayRevision, setDayRevision] = useState(0);
+  const [weekRevision, setWeekRevision] = useState(0);
   const [daily, setDaily] = useState<ReadState<DailyData | null>>();
   const [weekly, setWeekly] = useState<ReadState<DailyData[]>>();
   const [editorDate, setEditorDate] = useState<string | null>(null);
@@ -116,69 +135,72 @@ function Daily() {
   const [saveChecks, setSaveChecks] = useState<Record<string, ActionResult<DailyData | null>>>({});
   const [retryingSaveCheck, setRetryingSaveCheck] = useState(false);
   const savingRef = useRef(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const pageTitle = useRef<HTMLHeadingElement>(null);
   const saveCheck = editorDate ? saveChecks[editorDate] : undefined;
   const saveCheckError = saveCheck && saveCheck.status !== "success" ? saveCheck : undefined;
-  const dailyKey = `${selectedDateKey}:${refreshCount}`;
-  const weeklyKey = `${weekStartKey}:${refreshCount}:${weekRetry}`;
-  const currentDaily = daily?.key === dailyKey ? daily : undefined;
-  const currentWeekly = weekly?.key === weeklyKey ? weekly : undefined;
-  const dailyError = currentDaily && "error" in currentDaily ? currentDaily.error : undefined;
-  const weeklyError = currentWeekly && "error" in currentWeekly ? currentWeekly.error : undefined;
-  const dailyRetry = !currentDaily && previousReadFailure(daily, selectedDateKey);
-  const weeklyRetry = !currentWeekly && previousReadFailure(weekly, weekStartKey);
-  const visibleDailyError = dailyError || dailyRetry;
-  const visibleWeeklyError = weeklyError || weeklyRetry;
+  const currentDaily = daily?.resource === selectedDateKey ? daily : undefined;
+  const currentWeekly = weekly?.resource === weekStartKey ? weekly : undefined;
+  const readingDay = currentDaily?.revision !== dayRevision;
+  const readingWeek = currentWeekly?.revision !== weekRevision;
+  const dailyError = currentDaily?.error;
+  const weeklyError = currentWeekly?.error;
+  const requiresLogin =
+    dailyError?.status === "unauthenticated" || weeklyError?.status === "unauthenticated";
 
   useEffect(() => {
     let active = true;
     readDailyStatus(selectedDateKey).then((result) => {
       if (!active) return;
-      setDaily(
-        result.status === "success"
-          ? { key: dailyKey, data: result.data }
-          : { key: dailyKey, error: result }
-      );
+      setDaily((previous) => settleRead(previous, selectedDateKey, dayRevision, result));
     });
     return () => {
       active = false;
     };
-  }, [dailyKey, selectedDateKey]);
+  }, [dayRevision, selectedDateKey]);
 
   useEffect(() => {
     let active = true;
     getDailyRangeStatus(weekStartKey, weekEndKey)
       .then((result) => {
         if (!active) return;
-        setWeekly(
-          result.status === "success"
-            ? { key: weeklyKey, data: result.data }
-            : { key: weeklyKey, error: result }
-        );
+        setWeekly((previous) => settleRead(previous, weekStartKey, weekRevision, result));
       })
       .catch((error) => {
         logger.error("获取周训练数据失败", error);
         if (active) {
-          setWeekly({
-            key: weeklyKey,
-            error: { status: "temporary_failure", message: "暂时无法读取本周记录" },
-          });
+          setWeekly((previous) =>
+            settleRead(
+              previous,
+              weekStartKey,
+              weekRevision,
+              actionResult.failure("temporary_failure", "暂时无法读取本周记录")
+            )
+          );
         }
       });
     return () => {
       active = false;
     };
-  }, [weekStartKey, weekEndKey, weeklyKey]);
+  }, [weekStartKey, weekEndKey, weekRevision]);
+
+  function selectDate(key: string) {
+    const query = new URLSearchParams(searchParams.toString());
+    query.set("date", key);
+    router.replace(`${pathname}?${query}`, { scroll: false });
+  }
 
   async function verifySave(date: string) {
     const result = await readDailyStatus(date);
     setSaveChecks((previous) => ({ ...previous, [date]: result }));
-    if (result.status === "success") {
-      const verifiedKey = `${date}:${refreshCount}`;
+    if (result.status !== "temporary_failure") {
       setDaily((current) =>
-        current?.key === verifiedKey ? { key: verifiedKey, data: result.data } : current
+        current?.resource === date && current.revision === dayRevision
+          ? settleRead(current, date, dayRevision, result)
+          : current
       );
-      setWeekRetry((count) => count + 1);
     }
+    if (result.status === "success") setWeekRevision((revision) => revision + 1);
   }
 
   async function retrySaveVerification() {
@@ -210,13 +232,12 @@ function Daily() {
         date: editorDate,
         workouts: [
           {
-            name: data.workoutItemName || "随便动动",
-            sets: Array.from({ length: data.sets || 0 }, () => ({
-              reps: data.reps || 0,
+            name: data.workoutItemName,
+            sets: Array.from({ length: data.sets }, () => ({
+              reps: data.workoutType === "cardio" ? null : data.reps,
               duration: data.duration_minutes,
               calories: data.calories_burned,
               weight: data.weight_kg,
-              order: data.sets,
             })),
           },
         ],
@@ -226,7 +247,8 @@ function Daily() {
         return;
       }
       setEditorDate(null);
-      setRefreshCount((count) => count + 1);
+      setDayRevision((revision) => revision + 1);
+      setWeekRevision((revision) => revision + 1);
       toast.success("训练数据已保存");
     } catch (error) {
       logger.error("保存训练数据失败", error);
@@ -239,11 +261,16 @@ function Daily() {
 
   return (
     <Content>
-      <main className="flex flex-col gap-2">
-        <h1 className="sr-only">每日训练</h1>
-        <div>
+      <main className="flex flex-col gap-[var(--spacing-panel-gap-default)] p-[var(--spacing-panel-inset-default)]">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h1 ref={pageTitle} tabIndex={-1} className="text-xl font-semibold">
+            每日训练
+          </h1>
           <Button
-            disabled={!currentDaily || Boolean(dailyError)}
+            ref={addButton}
+            variant="primary"
+            disabled={readingDay || Boolean(dailyError) || requiresLogin}
+            focusableWhenDisabled={readingDay && currentDaily?.data !== undefined}
             onClick={() => {
               setSaveError("");
               setEditorDate(selectedDateKey);
@@ -251,89 +278,119 @@ function Daily() {
           >
             添加新训练
           </Button>
-        </div>
+        </header>
         <WeeklyView
-          loading={!currentWeekly && !weeklyRetry}
-          weeklyStatus={currentWeekly && "data" in currentWeekly ? currentWeekly.data : []}
-          onWeekChanged={(start) => setBrowsedWeek({ fromDate: selectedDateKey, start })}
+          loading={readingWeek && !requiresLogin}
+          weeklyStatus={requiresLogin ? undefined : currentWeekly?.data}
           selectedDate={selectedDate}
+          onSelectDate={selectDate}
+          onToday={() => selectDate(todayKey())}
+          feedback={
+            !requiresLogin && weeklyError ? (
+              <div className="flex flex-col gap-2">
+                <p role="alert" className="text-destructive">
+                  {weeklyError.message}
+                </p>
+                {weeklyError.status === "temporary_failure" ? (
+                  <Button
+                    className="self-start"
+                    loading={readingWeek}
+                    onClick={() => setWeekRevision((revision) => revision + 1)}
+                  >
+                    重试读取本周记录
+                  </Button>
+                ) : null}
+              </div>
+            ) : null
+          }
         />
-        {visibleWeeklyError ? (
-          <NeuPanel>
-            <p role="alert">{visibleWeeklyError.message}</p>
-            {visibleWeeklyError.status === "temporary_failure" ? (
-              <Button
-                className="self-start"
-                loading={Boolean(weeklyRetry)}
-                onClick={() => setWeekRetry((count) => count + 1)}
-              >
-                重试读取本周记录
-              </Button>
-            ) : null}
-          </NeuPanel>
-        ) : null}
-        {visibleDailyError ? (
-          <NeuPanel>
-            <p role="alert">{visibleDailyError.message}</p>
-            {visibleDailyError.status === "temporary_failure" ? (
-              <Button
-                loading={Boolean(dailyRetry)}
-                onClick={() => setRefreshCount((count) => count + 1)}
-              >
-                重试
-              </Button>
-            ) : null}
-          </NeuPanel>
+        {requiresLogin ? (
+          <div className="flex flex-col gap-[var(--spacing-panel-gap-default)] p-[var(--spacing-panel-inset-default)]">
+            <p role="alert">请使用用户中心登录</p>
+            <Link
+              href="/login"
+              className={buttonVariants({ variant: "primary", className: "self-start" })}
+            >
+              前往登录
+            </Link>
+          </div>
         ) : (
-          <DailySummary
-            dailyData={currentDaily && "data" in currentDaily ? currentDaily.data : undefined}
-            loading={!currentDaily}
-          />
+          <section aria-labelledby="daily-training-date" className="flex flex-col gap-2">
+            <h2 id="daily-training-date" className="text-base font-semibold">
+              {dateHeading.format(selectedDate)}训练
+            </h2>
+            {dailyError ? (
+              <div className="flex flex-col gap-2">
+                <p role="alert" className="text-destructive">
+                  {dailyError.message}
+                </p>
+                {dailyError.status === "temporary_failure" ? (
+                  <Button
+                    className="self-start"
+                    loading={readingDay}
+                    onClick={() => setDayRevision((revision) => revision + 1)}
+                  >
+                    重试
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {currentDaily?.data !== undefined || (readingDay && !dailyError) ? (
+              <div aria-busy={readingDay || undefined}>
+                <DailySummary
+                  dailyData={currentDaily?.data}
+                  loading={readingDay && currentDaily?.data === undefined}
+                />
+              </div>
+            ) : null}
+          </section>
         )}
-        {editorDate ? (
-          <WorkoutEditor
-            visible
-            date={editorDate}
-            error={saveError}
-            onSubmit={handleSubmit}
-            onClose={() => {
-              if (!savingRef.current) setEditorDate(null);
-            }}
-            loading={loading}
-            submitDisabled={Boolean(saveCheckError)}
-            verificationFeedback={
-              saveCheckError ? (
-                <div className="space-y-2">
-                  <p role="alert" className="text-sm text-destructive">
-                    保存结果未知。{saveCheckError.message}
-                  </p>
-                  {saveCheckError.status === "temporary_failure" ? (
-                    <Button type="button" loading={retryingSaveCheck} onClick={retrySaveVerification}>
-                      重试读取当天记录
-                    </Button>
-                  ) : null}
-                  {saveCheckError.status === "unauthenticated" ? (
-                    <Link
-                      href={`/login?returnTo=${encodeURIComponent(`/daily?date=${editorDate}`)}`}
-                      className={buttonVariants()}
-                    >
-                      前往登录
-                    </Link>
-                  ) : null}
+        <WorkoutEditor
+          visible={Boolean(editorDate)}
+          date={editorDate ?? selectedDateKey}
+          error={saveError}
+          onSubmit={handleSubmit}
+          onClose={() => {
+            if (!savingRef.current) setEditorDate(null);
+          }}
+          loading={loading}
+          returnFocus={() =>
+            addButton.current && !addButton.current.disabled ? addButton.current : pageTitle.current
+          }
+          closeDisabled={retryingSaveCheck}
+          submitDisabled={Boolean(saveCheckError)}
+          verificationFeedback={
+            saveCheckError ? (
+              <div className="space-y-2">
+                <p role="alert" className="text-sm text-destructive">
+                  保存结果未知。{saveCheckError.message}
+                </p>
+                {saveCheckError.status === "temporary_failure" ? (
+                  <Button type="button" loading={retryingSaveCheck} onClick={retrySaveVerification}>
+                    重试读取当天记录
+                  </Button>
+                ) : null}
+                {saveCheckError.status === "unauthenticated" ? (
+                  <Link
+                    href={`/login?returnTo=${encodeURIComponent(`/daily?date=${editorDate}`)}`}
+                    className={buttonVariants()}
+                  >
+                    前往登录
+                  </Link>
+                ) : null}
+              </div>
+            ) : saveCheck?.status === "success" ? (
+              <div className="space-y-2">
+                <p role="status" className="text-sm">
+                  保存结果未知。已重新读取当天记录，请核对后再提交。
+                </p>
+                <div className="max-h-40 overflow-auto">
+                  <DailySummary dailyData={saveCheck.data} loading={false} />
                 </div>
-              ) : saveCheck?.status === "success" ? (
-                <div className="space-y-2">
-                  <p role="status" className="text-sm">
-                    保存结果未知。已重新读取当天记录，请核对后再提交。
-                  </p>
-                  <div className="max-h-40 overflow-auto">
-                    <DailySummary dailyData={saveCheck.data} loading={false} />
-                  </div>
-                </div>
-              ) : null
-            }
-          />
-        ) : null}
+              </div>
+            ) : null
+          }
+        />
       </main>
     </Content>
   );

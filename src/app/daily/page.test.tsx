@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Daily, { type DailyData } from "./page";
 import { actionResult, type ActionResult } from "@/lib/server/actionResult";
 
@@ -9,22 +9,26 @@ const actions = vi.hoisted(() => ({
   getDailyRangeStatus: vi.fn(),
   updateDailyStatus: vi.fn(),
 }));
+const navigation = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
 
 vi.mock("@/db/dailyAction", () => actions);
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams("date=2026-08-24"),
+  useSearchParams: () => navigation.params,
   usePathname: () => "/daily",
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace: navigation.replace }),
 }));
 vi.mock("@/components/ProMessage", () => ({ toast: { success: vi.fn() } }));
 
 describe("daily training", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    navigation.params = new URLSearchParams("date=2026-08-24");
     actions.getDailyStatus.mockResolvedValue({ status: "success", data: null });
     actions.getDailyRangeStatus.mockResolvedValue({ status: "success", data: [] });
     actions.updateDailyStatus.mockResolvedValue({ status: "success" });
   });
+
+  afterEach(() => vi.useRealTimers());
 
   it("saves a workout on the date shown and refreshes the day and week", async () => {
     const user = userEvent.setup();
@@ -33,8 +37,13 @@ describe("daily training", () => {
 
     await user.click(screen.getByRole("button", { name: "添加新训练" }));
     expect(screen.getByText("添加训练记录 · 2026-08-24")).toBeInTheDocument();
-    await user.type(screen.getByRole("textbox", { name: "项目名称" }), "深蹲");
-    await user.type(screen.getByRole("spinbutton", { name: "消耗 (kcal)" }), "0");
+    expect(screen.queryByLabelText("备注")).not.toBeInTheDocument();
+    const name = screen.getByRole("textbox", { name: "项目名称" });
+    const calories = screen.getByRole("spinbutton", { name: "每组消耗 (kcal)" });
+    await user.clear(name);
+    await user.type(name, "深蹲");
+    await user.clear(calories);
+    await user.type(calories, "0");
     await user.click(screen.getByRole("button", { name: "添加训练" }));
 
     await waitFor(() => {
@@ -62,11 +71,27 @@ describe("daily training", () => {
     await screen.findByText("所选日期暂无训练");
     await user.click(screen.getByRole("button", { name: "添加新训练" }));
     const name = screen.getByRole("textbox", { name: "项目名称" });
+    await user.clear(name);
     await user.type(name, "卧推");
     await user.click(screen.getByRole("button", { name: "添加训练" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("请稍后重试");
     expect(name).toHaveValue("卧推");
+  });
+
+  it("saves an aerobic session once with no strength metrics", async () => {
+    const user = userEvent.setup();
+    render(<Daily />);
+    await screen.findByText("所选日期暂无训练");
+
+    await user.click(screen.getByRole("button", { name: "添加新训练" }));
+    await user.click(screen.getByRole("radio", { name: "有氧训练" }));
+    await user.click(screen.getByRole("button", { name: "添加训练" }));
+
+    expect(actions.updateDailyStatus).toHaveBeenCalledExactlyOnceWith({
+      date: "2026-08-24",
+      workouts: [{ name: "全身锻炼", sets: [{ reps: null, duration: 30, calories: 300 }] }],
+    });
   });
 
   it("keeps save busy after a lost response until the submitted day has been reread", async () => {
@@ -81,6 +106,7 @@ describe("daily training", () => {
     await user.click(screen.getByRole("button", { name: "添加新训练" }));
     const name = screen.getByRole("textbox", { name: "项目名称" });
     const save = screen.getByRole("button", { name: "添加训练" });
+    await user.clear(name);
     await user.type(name, "深蹲");
     await user.click(save);
 
@@ -121,10 +147,13 @@ describe("daily training", () => {
     const open = screen.getByRole("button", { name: "添加新训练" });
     await user.click(open);
     const name = screen.getByRole("textbox", { name: "项目名称" });
+    await user.clear(name);
     await user.type(name, "卧推");
     await user.click(screen.getByRole("button", { name: "添加训练" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("保存结果未知。暂时无法读取日常记录");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "保存结果未知。暂时无法读取日常记录"
+    );
     expect(name).toHaveValue("卧推");
     expect(screen.getByRole("button", { name: "添加训练" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "取消" }));
@@ -145,6 +174,24 @@ describe("daily training", () => {
     expect(retry).not.toBeInTheDocument();
     expect(actions.getDailyStatus).toHaveBeenNthCalledWith(3, "2026-08-24");
     expect(actions.updateDailyStatus).toHaveBeenCalledOnce();
+  });
+
+  it("restores focus to the page heading if the editor trigger becomes unavailable", async () => {
+    actions.getDailyStatus
+      .mockResolvedValueOnce(actionResult.success(null))
+      .mockResolvedValueOnce(actionResult.failure("forbidden", "没有权限读取当天记录"));
+    actions.updateDailyStatus.mockRejectedValueOnce(new Error("connection lost"));
+    const user = userEvent.setup();
+    render(<Daily />);
+    await screen.findByText("所选日期暂无训练");
+    await user.click(screen.getByRole("button", { name: "添加新训练" }));
+    const form = within(screen.getByRole("dialog"));
+    await user.click(form.getByRole("button", { name: "添加训练" }));
+    await form.findByText(/保存结果未知。没有权限/);
+    await user.click(form.getByRole("button", { name: "取消" }));
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "每日训练" })).toHaveFocus());
+    expect(screen.getByRole("button", { name: "添加新训练" })).toBeDisabled();
   });
 
   it("lets a successful day remain usable when weekly history needs retry", async () => {
@@ -177,7 +224,78 @@ describe("daily training", () => {
     expect(screen.getByRole("button", { name: "上一周" })).toBeEnabled();
     expect(screen.getByText("正在读取本周训练记录…")).toHaveClass("sr-only");
     expect(screen.getByText("正在读取当天训练记录…")).toHaveClass("sr-only");
-    expect(container.querySelectorAll('[aria-busy="true"] [data-slot="skeleton"]')).toHaveLength(12);
+    expect(container.querySelectorAll('[aria-busy="true"] [data-slot="skeleton"]')).toHaveLength(
+      11
+    );
+  });
+
+  it("uses the same date for the week selection, detail, and editor after moving a week", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Daily />);
+    await screen.findByText("所选日期暂无训练");
+
+    await user.click(screen.getByRole("button", { name: "上一周" }));
+    expect(navigation.replace).toHaveBeenCalledWith("/daily?date=2026-08-17", { scroll: false });
+    navigation.params = new URLSearchParams("date=2026-08-17");
+    rerender(<Daily />);
+
+    await screen.findByText("所选日期暂无训练");
+    expect(screen.getByRole("button", { name: "2026年8月17日 周一" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByRole("heading", { name: "2026年8月17日训练" })).toBeInTheDocument();
+    expect(actions.getDailyRangeStatus).toHaveBeenLastCalledWith("2026-08-16", "2026-08-22");
+    await user.click(screen.getByRole("button", { name: "添加新训练" }));
+    expect(screen.getByRole("dialog", { name: "添加训练记录 · 2026-08-17" })).toBeInTheDocument();
+  });
+
+  it("uses the local calendar date for the default date and return-to-today action", async () => {
+    vi.setSystemTime(new Date(2026, 7, 25, 0, 30));
+    navigation.params = new URLSearchParams();
+    const user = userEvent.setup();
+    render(<Daily />);
+    await screen.findByText("所选日期暂无训练");
+    expect(actions.getDailyStatus).toHaveBeenCalledWith("2026-08-25");
+
+    await user.click(screen.getByRole("button", { name: "回到今天" }));
+    expect(navigation.replace).toHaveBeenCalledWith("/daily?date=2026-08-25", { scroll: false });
+  });
+
+  it("keeps the existing day and week visible during a save refresh and after refresh fails", async () => {
+    const day = Promise.withResolvers<ActionResult<DailyData | null>>();
+    const week = Promise.withResolvers<ActionResult<DailyData[]>>();
+    const existing = {
+      date: new Date("2026-08-24T00:00:00Z"),
+      workouts: [
+        { name: "已有训练", sets: [{ duration: 23, reps: 8, weight: 12.5, calories: 30 }] },
+      ],
+    };
+    actions.getDailyStatus
+      .mockResolvedValueOnce(actionResult.success(existing))
+      .mockReturnValueOnce(day.promise);
+    actions.getDailyRangeStatus
+      .mockResolvedValueOnce(actionResult.success([existing]))
+      .mockReturnValueOnce(week.promise);
+    const user = userEvent.setup();
+    render(<Daily />);
+
+    await screen.findByText("已有训练");
+    await user.click(screen.getByRole("button", { name: "添加新训练" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加训练" }));
+
+    await waitFor(() => expect(actions.getDailyRangeStatus).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("已有训练")).toBeVisible();
+    const selected = screen.getByRole("button", { name: /2026年8月24日 周一.*23 分钟/ });
+    expect(selected).toBeVisible();
+
+    day.resolve(actionResult.failure("temporary_failure", "当天记录更新失败"));
+    week.resolve(actionResult.failure("temporary_failure", "本周记录更新失败"));
+    expect(await screen.findByText("当天记录更新失败")).toBeVisible();
+    expect(await screen.findByText("本周记录更新失败")).toBeVisible();
+    expect(screen.getByText("已有训练")).toBeVisible();
+    expect(selected).toBeVisible();
+    expect(screen.queryByText("所选日期暂无训练")).not.toBeInTheDocument();
   });
 
   it("does not offer the write form when the day read is forbidden", async () => {
@@ -189,4 +307,15 @@ describe("daily training", () => {
     expect(actions.updateDailyStatus).not.toHaveBeenCalled();
   });
 
+  it("offers one login action without retry controls when both reads require login", async () => {
+    const blocked = { status: "unauthenticated", message: "请使用用户中心登录" };
+    actions.getDailyStatus.mockResolvedValue(blocked);
+    actions.getDailyRangeStatus.mockResolvedValue(blocked);
+    render(<Daily />);
+
+    expect(await screen.findByRole("link", { name: "前往登录" })).toHaveAttribute("href", "/login");
+    expect(screen.getAllByText(blocked.message)).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /重试/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "添加新训练" })).toBeDisabled();
+  });
 });

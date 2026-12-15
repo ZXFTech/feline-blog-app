@@ -1,84 +1,51 @@
-import { render, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WeeklyView } from "./WeeklyView";
 
-const navigation = vi.hoisted(() => ({
-  replace: vi.fn(),
-}));
-
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/daily",
-  useRouter: () => ({ replace: navigation.replace }),
-}));
+function renderWeek() {
+  const onSelectDate = vi.fn();
+  render(
+    <WeeklyView
+      loading={false}
+      weeklyStatus={[]}
+      selectedDate={new Date("2026-08-24T00:00:00Z")}
+      onSelectDate={onSelectDate}
+      onToday={vi.fn()}
+    />
+  );
+  return onSelectDate;
+}
 
 describe("WeeklyView", () => {
-  beforeEach(() => {
-    navigation.replace.mockReset();
-  });
+  it("renders seven native date buttons and marks the selected date", () => {
+    renderWeek();
 
-  it("renders seven native date buttons and marks the selected date", async () => {
-    const selectedDate = new Date("2026-08-24T00:00:00.000Z");
-    const { container } = render(
-      <WeeklyView weeklyStatus={[]} selectedDate={selectedDate} onWeekChanged={vi.fn()} />
-    );
-
-    await waitFor(() => {
-      expect(container.querySelectorAll("button[aria-pressed]")).toHaveLength(7);
-    });
-
-    const selectedButton = container.querySelector<HTMLButtonElement>(
-      'button[aria-pressed="true"]'
-    );
-    expect(selectedButton).not.toBeNull();
-    expect(container.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(1);
-    expect(container.querySelectorAll('button[aria-pressed="false"]')).toHaveLength(6);
+    const selectedButton = screen.getByRole("button", { pressed: true });
+    expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(6);
+    expect(selectedButton).toHaveAccessibleName("2026年8月24日 周一");
     expect(selectedButton).toHaveAttribute("type", "button");
-    expect(selectedButton).toHaveClass("bg-background", "shadow-neu-raised");
+    expect(selectedButton.querySelector(".lucide-check")).toBeInTheDocument();
   });
 
-  it("uses native Enter and Space activation with one navigation per action", async () => {
+  it("selects the focused date once per Enter or Space activation", async () => {
     const user = userEvent.setup();
-    const { container } = render(
-      <WeeklyView
-        weeklyStatus={[]}
-        selectedDate={new Date("2026-08-24T00:00:00.000Z")}
-        onWeekChanged={vi.fn()}
-      />
-    );
-    const selectedButton = await waitFor(() => {
-      const button = container.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-      expect(button).not.toBeNull();
-      return button!;
-    });
+    const onSelectDate = renderWeek();
 
-    selectedButton.focus();
+    screen.getByRole("button", { pressed: true }).focus();
     await user.keyboard("{Enter}");
-    expect(navigation.replace).toHaveBeenLastCalledWith("/daily?date=2026-08-24");
-    expect(navigation.replace).toHaveBeenCalledTimes(1);
+    expect(onSelectDate).toHaveBeenLastCalledWith("2026-08-24");
+    expect(onSelectDate).toHaveBeenCalledTimes(1);
 
     await user.keyboard(" ");
-    expect(navigation.replace).toHaveBeenCalledTimes(2);
+    expect(onSelectDate).toHaveBeenCalledTimes(2);
   });
 
-  it("navigates once to the clicked date", async () => {
+  it("selects the clicked date once", async () => {
     const user = userEvent.setup();
-    const { container } = render(
-      <WeeklyView
-        weeklyStatus={[]}
-        selectedDate={new Date("2026-08-24T00:00:00.000Z")}
-        onWeekChanged={vi.fn()}
-      />
-    );
+    const onSelectDate = renderWeek();
+    await user.click(screen.getByRole("button", { name: "2026年8月23日 周日" }));
 
-    const buttons = await waitFor(() => {
-      const result = container.querySelectorAll<HTMLButtonElement>("button[aria-pressed]");
-      expect(result).toHaveLength(7);
-      return result;
-    });
-    await user.click(buttons[0]);
-
-    expect(navigation.replace).toHaveBeenCalledOnce();
-    expect(navigation.replace).toHaveBeenCalledWith("/daily?date=2026-08-23");
+    expect(onSelectDate).toHaveBeenCalledExactlyOnceWith("2026-08-23");
   });
 });

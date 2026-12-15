@@ -5,10 +5,15 @@ export default function TodoLoading() {
   return (
     <Content className="mx-auto max-w-[700px]">
       <main>
-        <h1 className="sr-only">待办</h1>
+        <h1 className="px-panel-inset-default pt-panel-inset-default text-xl font-semibold">
+          待办
+        </h1>
         <LoadingStatus>正在读取待办…</LoadingStatus>
         <div aria-busy="true">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2" aria-hidden="true">
+          <div
+            className="mb-2 flex flex-wrap items-center justify-between gap-2"
+            aria-hidden="true"
+          >
             <div className="flex min-w-0 max-w-full gap-2">
               <Skeleton className="h-7 w-40 min-w-0" />
               <Skeleton className="h-7 w-24 shrink-0" />

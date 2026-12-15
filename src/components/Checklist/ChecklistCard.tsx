@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type Ref } from "react";
+import { Info, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { NeuSurface } from "@/components/ui/neu-surface";
@@ -165,9 +165,11 @@ export interface ChecklistCardProps {
   size?: ChecklistCardSize;
   layout?: "card" | "list";
   onOpenDetail?: (checklist: Checklist) => void;
+  batchSelection?: { selected: boolean; disabled: boolean; onToggle: () => void };
   onEdit?: (checklist: Checklist) => void;
   onDelete?: (checklist: Checklist) => void;
   deleteDisabled?: boolean;
+  deleteButtonRef?: Ref<HTMLButtonElement>;
   serverNow?: number;
 }
 
@@ -176,9 +178,11 @@ export function ChecklistCard({
   size = "lg",
   layout = "card",
   onOpenDetail,
+  batchSelection,
   onEdit,
   onDelete,
   deleteDisabled = false,
+  deleteButtonRef,
   serverNow,
 }: ChecklistCardProps) {
   const { done, total } = getProgress(checklist);
@@ -199,9 +203,11 @@ export function ChecklistCard({
     >
       <Button
         type="button"
-        aria-label={`查看清单详情：${checklist.name}`}
-        onClick={() => onOpenDetail?.(checklist)}
-        className="absolute inset-0 z-0 h-auto w-auto opacity-0"
+        aria-label={`${batchSelection ? "选择清单" : "查看清单详情"}：${checklist.name}`}
+        aria-pressed={batchSelection?.selected}
+        disabled={batchSelection?.disabled}
+        onClick={batchSelection ? batchSelection.onToggle : () => onOpenDetail?.(checklist)}
+        className="absolute inset-0 z-0 h-auto w-auto border-0 bg-transparent! opacity-0 shadow-none! focus-visible:opacity-100 focus-visible:ring-offset-0 focus-visible:ring-inset"
       />
       {/* 顶部主题色窄条 */}
       <div
@@ -290,6 +296,7 @@ export function ChecklistCard({
             variant="danger"
             aria-label="删除清单"
             disabled={deleteDisabled}
+            ref={deleteButtonRef}
             onClick={(e) => {
               e.stopPropagation();
               onDelete?.(checklist);
@@ -297,6 +304,17 @@ export function ChecklistCard({
           >
             <Trash2 />
           </Button>
+
+          {batchSelection && onOpenDetail ? (
+            <Button
+              type="button"
+              size="icon"
+              aria-label={`查看清单详情：${checklist.name}`}
+              onClick={() => onOpenDetail(checklist)}
+            >
+              <Info aria-hidden="true" />
+            </Button>
+          ) : null}
 
           <Button
             type="button"

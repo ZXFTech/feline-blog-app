@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { NeuSurface } from "@/components/ui/neu-surface";
+import { blogEditPath } from "@/lib/blog/management-paths";
 
 interface Props {
   blogId: number;
@@ -12,7 +13,7 @@ const BlogEditBar = ({ blogId }: Props) => {
   const router = useRouter();
 
   const editBlog = () => {
-    router.push(`/blog/edit/${blogId}`);
+    router.push(blogEditPath(blogId));
   };
 
   return (

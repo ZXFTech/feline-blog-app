@@ -38,10 +38,22 @@ describe("todo access and read recovery", () => {
       await TodoPage({ searchParams: Promise.resolve({ content: "发布", finished: "false" }) })
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent("暂时无法读取待办");
+    expect(screen.getByRole("alert")).toHaveTextContent("暂时无法读取待办");
     const retry = screen.getByRole<HTMLButtonElement>("button", { name: "重试" });
     expect(retry.form).toHaveAttribute("action", "/todo");
     expect(retry.form && new FormData(retry.form).get("content")).toBe("发布");
     expect(retry.form && new FormData(retry.form).get("finished")).toBe("false");
+  });
+
+  it("offers a reset instead of retrying invalid filters", async () => {
+    actions.getTodoList.mockResolvedValue({
+      status: "invalid_input",
+      message: "排序参数无效",
+    });
+    render(await TodoPage({ searchParams: Promise.resolve({ orderBy: "asc" }) }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("排序参数无效");
+    expect(screen.getByRole("link", { name: "重置筛选" })).toHaveAttribute("href", "/todo");
+    expect(screen.queryByRole("button", { name: "重试" })).not.toBeInTheDocument();
   });
 });

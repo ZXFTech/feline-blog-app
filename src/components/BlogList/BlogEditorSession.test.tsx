@@ -5,6 +5,25 @@ import { BlogEditorSession } from "@/components/BlogList/BlogEditorSession";
 import { actionResult } from "@/lib/server/actionResult";
 import type { BlogEditorSeed, SavedDraft, SaveDraftInput } from "@/types/blog-draft";
 import type { DraftAdapter } from "@/lib/blog/draft-controller";
+import type { MarkdownRichTextEditorProps } from "@/components/MarkdownEditor/rich-text";
+
+vi.mock("@/components/MarkdownEditor/rich-text", () => ({
+  MarkdownRichTextEditor({ markdown, editable, onEdit }: MarkdownRichTextEditorProps) {
+    return (
+      <textarea
+        aria-label="Markdown 富文本编辑器"
+        readOnly={!editable}
+        value={markdown}
+        onChange={(event) => onEdit(event.target.value)}
+      />
+    );
+  },
+}));
+
+function openSource() {
+  fireEvent.click(screen.getByRole("button", { name: "源码" }));
+  return screen.getByLabelText("Markdown 正文");
+}
 
 const seed: BlogEditorSeed = {
   draftId: "455f5421-fb5e-4d51-a33d-a55734fd922c",
@@ -46,6 +65,50 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe("editor recovery UI", () => {
+  it("associates overlong title and empty tag feedback with the respective fields", async () => {
+    const user = userEvent.setup();
+    render(<BlogEditorSession seed={seed} adapter={adapter()} onNavigate={vi.fn()} />);
+    const title = screen.getByLabelText("文章标题");
+    fireEvent.change(title, { target: { value: "🌿".repeat(192) } });
+    expect(title).toHaveValue(seed.title);
+    expect(title).toHaveAccessibleDescription("标题最多 191 个字符，已保留原有标题。");
+    expect(screen.getByRole("button", { name: "提交" })).toBeDisabled();
+    const supported = "🌿".repeat(191);
+    fireEvent.change(title, { target: { value: supported } });
+    expect(title).toHaveValue(supported);
+    expect(title).not.toHaveAttribute("aria-invalid");
+
+    await user.click(screen.getByRole("button", { name: "编辑标签" }));
+    await user.click(screen.getByRole("button", { name: "确认标签" }));
+    const tag = screen.getByRole("textbox", { name: "标签名称" });
+    expect(tag).toHaveFocus();
+    expect(tag).toHaveAttribute("aria-invalid", "true");
+    expect(tag).toHaveAccessibleDescription("请输入标签名称。");
+    await user.type(tag, "测试");
+    expect(tag).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("waits for composition before saving Markdown emitted by the rich editor", async () => {
+    const api = adapter();
+    const content = "## 改好的正文\n\n**中文**\n";
+    render(<BlogEditorSession seed={seed} adapter={api} onNavigate={vi.fn()} />);
+    const input = await screen.findByRole("textbox", { name: "Markdown 富文本编辑器" });
+    vi.useFakeTimers();
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: content } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1200);
+    });
+    expect(api.save).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "源码" })).toBeDisabled();
+
+    fireEvent.compositionEnd(input);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(api.save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ content }));
+  });
+
   // spec 0016 covers: AC-7. A committed result must remain usable if routing fails.
   it("preserves the published form and article link when navigation throws", async () => {
     const user = userEvent.setup();
@@ -61,6 +124,7 @@ describe("editor recovery UI", () => {
       throw new Error("navigation unavailable");
     });
     render(<BlogEditorSession seed={seed} adapter={api} onNavigate={navigate} />);
+    openSource();
     await user.click(screen.getByRole("button", { name: "提交" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "发布已完成，可以通过下方入口查看文章。"
@@ -90,12 +154,13 @@ describe("editor recovery UI", () => {
     );
     const navigate = vi.fn();
     render(<BlogEditorSession seed={seed} adapter={api} onNavigate={navigate} />);
+    openSource();
     await user.click(screen.getByRole("button", { name: "提交" }));
     expect(await screen.findByRole("status")).toHaveTextContent("发布已完成，但文章现已删除");
     expect(screen.queryByRole("link", { name: "查看已发布文章" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "返回我的草稿" })).toHaveAttribute(
       "href",
-      "/blog/drafts"
+      "/saas/blog/drafts"
     );
     expect(screen.getByLabelText("Markdown 正文")).toHaveValue(seed.content);
     expect(navigate).not.toHaveBeenCalled();
@@ -110,7 +175,7 @@ describe("editor recovery UI", () => {
     vi.mocked(api.save).mockResolvedValue(actionResult.failure("conflict", "其他设备已更新"));
     const raw = "\n  const local = true;  \n\n";
     render(<BlogEditorSession seed={seed} adapter={api} onNavigate={vi.fn()} />);
-    const input = screen.getByLabelText("Markdown 正文");
+    const input = openSource();
     await user.clear(input);
     await user.paste(raw);
     await user.click(screen.getByRole("link", { name: "退出编辑" }));
@@ -139,7 +204,7 @@ describe("editor recovery UI", () => {
     );
     const navigate = vi.fn();
     render(<BlogEditorSession seed={seed} adapter={api} onNavigate={navigate} />);
-    const input = screen.getByLabelText("Markdown 正文");
+    const input = openSource();
     await user.clear(input);
     await user.paste("会话失效时仍保留的正文");
     await user.click(screen.getByRole("link", { name: "退出编辑" }));
@@ -160,11 +225,11 @@ describe("editor recovery UI", () => {
     render(<BlogEditorSession seed={seed} adapter={api} onNavigate={navigate} />);
     expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
     expect(screen.getAllByRole("link", { name: "退出编辑" })).toHaveLength(1);
-    fireEvent.change(screen.getByLabelText("Markdown 正文"), {
+    fireEvent.change(openSource(), {
       target: { value: "\n  raw\nnext\n" },
     });
     fireEvent.click(screen.getByRole("link", { name: "退出编辑" }));
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/blog/drafts"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/saas/blog/drafts"));
     expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ content: "\n  raw\nnext\n" }));
   });
   it("preserves input after a refused save, announces failure and exits only after confirmed discard", async () => {
@@ -172,9 +237,11 @@ describe("editor recovery UI", () => {
       navigate = vi.fn();
     vi.mocked(api.save).mockRejectedValue(new Error("offline"));
     render(<BlogEditorSession seed={seed} adapter={api} onNavigate={navigate} />);
-    fireEvent.change(screen.getByLabelText("Markdown 正文"), { target: { value: "keep local" } });
-    fireEvent.click(screen.getByRole("link", { name: "退出编辑" }));
-    await screen.findByText("未能保存，仍停留在编辑页。");
+    fireEvent.change(openSource(), { target: { value: "keep local" } });
+    const exit = screen.getByRole("link", { name: "退出编辑" });
+    fireEvent.click(exit);
+    const failure = await screen.findByText("未能保存，仍停留在编辑页。");
+    expect(exit.closest("footer")).toContainElement(failure);
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Markdown 正文")).toHaveValue("keep local");
     fireEvent.click(screen.getByRole("button", { name: "放弃未保存修改并退出" }));
@@ -182,10 +249,13 @@ describe("editor recovery UI", () => {
       "服务器已保存的草稿与已发布文章会继续保留"
     );
     fireEvent.click(screen.getByRole("button", { name: "取消" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "放弃未保存修改并退出" })).toHaveFocus()
+    );
     expect(navigate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "放弃未保存修改并退出" }));
     fireEvent.click(screen.getByRole("button", { name: "确认放弃并退出" }));
-    expect(navigate).toHaveBeenCalledWith("/blog/drafts");
+    expect(navigate).toHaveBeenCalledWith("/saas/blog/drafts");
   });
   it("does not replace new input or publish callbacks when switching to another draft during a slow save", async () => {
     vi.useFakeTimers();
@@ -201,7 +271,7 @@ describe("editor recovery UI", () => {
     const { rerender } = render(
       <BlogEditorSession seed={seed} adapter={api} onNavigate={navigate} />
     );
-    fireEvent.change(screen.getByLabelText("Markdown 正文"), { target: { value: "old edit" } });
+    fireEvent.change(openSource(), { target: { value: "old edit" } });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
@@ -223,7 +293,10 @@ describe("editor recovery UI", () => {
       );
     });
     expect(screen.getByLabelText("文章标题")).toHaveValue("next");
-    expect(screen.getByLabelText("Markdown 正文")).toHaveValue("new session");
+    vi.useRealTimers();
+    expect(await screen.findByRole("textbox", { name: "Markdown 富文本编辑器" })).toHaveValue(
+      "new session"
+    );
     expect(navigate).not.toHaveBeenCalled();
   });
 });

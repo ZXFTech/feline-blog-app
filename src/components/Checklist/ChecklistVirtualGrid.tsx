@@ -9,6 +9,7 @@ import { ChecklistDeleteDialog } from "@/components/Checklist/ChecklistDeleteDia
 import { useChecklistListSearch } from "@/components/Checklist/ChecklistListSearch";
 import { toast } from "@/components/ProMessage";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 import {
   restoreChecklist,
@@ -24,6 +25,8 @@ interface ChecklistVirtualGridProps {
   initial: ChecklistListResult;
   query: { expiry: string; confirmation: string; q: string };
 }
+
+const MAX_BATCH_SELECTION = 100;
 
 function hasSameTargets(targets: ChecklistListItem[], items: ChecklistListItem[]) {
   return targets.every(({ id, revision }) =>
@@ -50,6 +53,9 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
   const router = useRouter();
   const { pending: filtering } = useChecklistListSearch();
   const rootRef = useRef<HTMLDivElement>(null);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
+  const deleteTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
+  const batchTrigger = useRef<HTMLButtonElement>(null);
   const generation = useRef(0);
   const [width, setWidth] = useState(0);
   const [items, setItems] = useState(initial.items);
@@ -58,6 +64,7 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
   const [loadError, setLoadError] = useState("");
   const [batchMode, setBatchMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const atSelectionLimit = selected.size >= MAX_BATCH_SELECTION;
   const [deleteTargets, setDeleteTargets] = useState<ChecklistListItem[]>([]);
   const [deleteNeedsRefresh, setDeleteNeedsRefresh] = useState(false);
   const deleteBlocked = filtering || deleteNeedsRefresh || !hasSameTargets(deleteTargets, items);
@@ -136,16 +143,12 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
 
   const toggleSelection = (id: string) => {
     setSelected((current) => {
+      if (current.size >= MAX_BATCH_SELECTION && !current.has(id)) return current;
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  };
-
-  const open = (row: ChecklistListItem) => {
-    if (batchMode) toggleSelection(row.id);
-    else router.push(`/checklists/${row.id}`);
   };
 
   const deleteConfirmed = async () => {
@@ -215,26 +218,41 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
 
   const itemContent = (index: number) => {
     const row = items[index];
+    const checked = selected.has(row.id);
+    const selectionDisabled = atSelectionLimit && !checked;
+    const select = () => toggleSelection(row.id);
     return (
       <div className="px-3 pb-3" role="listitem">
         <div className="relative">
           {batchMode ? (
-            <input
-              type="checkbox"
-              checked={selected.has(row.id)}
-              onChange={() => toggleSelection(row.id)}
+            <Checkbox
+              checked={checked}
+              disabled={selectionDisabled}
+              onCheckedChange={select}
               aria-label={`选择清单 ${row.name}`}
-              className="absolute top-2 left-2 z-20 size-5 accent-primary"
+              className="absolute top-2 left-2 z-20 size-5 bg-background data-disabled:opacity-50"
             />
           ) : null}
           <ChecklistCard
             checklist={cards[index]}
             layout={layout}
             size={size}
-            onOpenDetail={() => open(row)}
+            onOpenDetail={() => router.push(`/checklists/${row.id}`)}
+            batchSelection={
+              batchMode
+                ? { selected: checked, disabled: selectionDisabled, onToggle: select }
+                : undefined
+            }
             onEdit={() => router.push(`/checklists/${row.id}/edit`)}
             deleteDisabled={filtering}
-            onDelete={() => setDeleteTargets([row])}
+            deleteButtonRef={(node) => {
+              if (node) deleteTriggerRefs.current.set(row.id, node);
+              else deleteTriggerRefs.current.delete(row.id);
+            }}
+            onDelete={() => {
+              deleteTrigger.current = deleteTriggerRefs.current.get(row.id) ?? null;
+              setDeleteTargets([row]);
+            }}
             serverNow={new Date(initial.serverNow).getTime()}
           />
         </div>
@@ -245,18 +263,27 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
   return (
     <div ref={rootRef} className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {batchMode && atSelectionLimit ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            一次最多选择 {MAX_BATCH_SELECTION} 项
+          </p>
+        ) : null}
         <div className="flex flex-wrap justify-end gap-2">
           {batchMode && selected.size ? (
             <Button
               variant="danger"
               size="sm"
               disabled={filtering}
-              onClick={() => setDeleteTargets(items.filter((item) => selected.has(item.id)))}
+              onClick={(event) => {
+                deleteTrigger.current = event.currentTarget;
+                setDeleteTargets(items.filter((item) => selected.has(item.id)));
+              }}
             >
               <Trash2 className="size-4" aria-hidden /> 删除 {selected.size} 项
             </Button>
           ) : null}
           <Button
+            ref={batchTrigger}
             size="sm"
             variant={batchMode ? "primary" : "default"}
             onClick={() => {
@@ -327,6 +354,11 @@ export function ChecklistVirtualGrid({ initial, query }: ChecklistVirtualGridPro
           }
         }}
         onConfirm={deleteConfirmed}
+        returnFocus={() => {
+          const trigger = deleteTrigger.current;
+          deleteTrigger.current = null;
+          (trigger?.isConnected ? trigger : batchTrigger.current)?.focus();
+        }}
       >
         将 {deleteTargets.length} 份清单移入回收站。你可以在三十天内恢复。
       </ChecklistDeleteDialog>

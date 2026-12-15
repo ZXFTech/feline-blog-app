@@ -1,15 +1,30 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import Navbar, { PendingNavbar } from ".";
 
-const auth = vi.hoisted(() => ({ user: null as { role: string } | null, authUnavailable: false }));
+const auth = vi.hoisted(() => ({ hasSession: false, authUnavailable: false }));
 
 vi.mock("@/providers/AuthProviders", () => ({ useCtxAuth: () => auth }));
 vi.mock("@/components/theme-switcher", () => ({ ThemeSwitcher: () => null }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/album" }));
 vi.mock("../Profile/UserMenu", () => ({
-  UserMenu: ({ prefetch }: { prefetch?: boolean }) => (
-    <span data-testid="user-menu-prefetch">{String(prefetch)}</span>
+  UserMenu: ({
+    prefetch,
+    hasVerifiedSession,
+    currentPath,
+  }: {
+    prefetch?: boolean;
+    hasVerifiedSession?: boolean;
+    currentPath?: string | null;
+  }) => (
+    <span
+      data-testid="user-menu-prefetch"
+      data-verified-session={String(hasVerifiedSession)}
+      data-current-path={currentPath}
+    >
+      {String(prefetch)}
+    </span>
   ),
 }));
 vi.mock("../Icon/presetIcon", () => ({
@@ -34,6 +49,7 @@ describe("Navbar", () => {
     expect(screen.getByTestId("cat-prefetch")).toHaveTextContent("false");
     expect(screen.getByTestId("pomodoro-prefetch")).toHaveTextContent("false");
     expect(screen.getByTestId("user-menu-prefetch")).toHaveTextContent("false");
+    expect(screen.getByTestId("user-menu-prefetch")).toHaveAttribute("data-current-path", "/album");
     expect(home).toHaveClass("bg-background", "shadow-none");
     expect(blog).toHaveClass("bg-background", "shadow-none");
     expect(home.parentElement?.tagName).toBe("LI");
@@ -48,21 +64,55 @@ describe("Navbar", () => {
   it("tracks current permissions for checklist and Todo links", () => {
     const routeList = ["home", "todo", "checklists"];
     const { rerender } = render(<Navbar routeList={routeList} />);
+    const userMenu = screen.getByTestId("user-menu-prefetch");
+    expect(userMenu).toHaveAttribute("data-verified-session", "false");
     expect(screen.queryByRole("link", { name: "TODO" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "清单" })).not.toBeInTheDocument();
 
-    auth.user = { role: "USER" };
+    auth.hasSession = true;
     rerender(<Navbar routeList={routeList} />);
-    expect(screen.queryByRole("link", { name: "TODO" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "清单" })).toHaveAttribute("href", "/checklists");
+    expect(userMenu).toHaveAttribute("data-verified-session", "true");
+    expect(screen.getByRole("link", { name: "TODO" })).toHaveAttribute("href", "/saas/todo");
+    expect(screen.getByRole("link", { name: "清单" })).toHaveAttribute("href", "/saas/checklists");
 
-    auth.user = { role: "ROOT" };
+    auth.authUnavailable = true;
     rerender(<Navbar routeList={routeList} />);
-    expect(screen.getByRole("link", { name: "TODO" })).toHaveAttribute("href", "/todo");
-
-    auth.user = null;
-    rerender(<Navbar routeList={routeList} />);
+    expect(userMenu).toHaveAttribute("data-verified-session", "false");
     expect(screen.queryByRole("link", { name: "TODO" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "清单" })).not.toBeInTheDocument();
+    auth.hasSession = false;
+    auth.authUnavailable = false;
+  });
+
+  it("passes keyboard focus between layouts and returns it to the previously focused route", () => {
+    render(<Navbar routeList={["home", "blog"]} />);
+
+    const menuButton = screen.getByRole("button", { name: "网站导航" });
+    const compactNav = menuButton.parentElement!;
+    const blog = screen.getByRole("link", { name: "BLOG" });
+
+    compactNav.style.display = "none";
+    fireEvent(window, new Event("resize"));
+    blog.focus();
+
+    compactNav.style.display = "block";
+    fireEvent(window, new Event("resize"));
+    expect(menuButton).toHaveFocus();
+
+    compactNav.style.display = "none";
+    fireEvent(window, new Event("resize"));
+    expect(blog).toHaveFocus();
+  });
+
+  it("marks the current page visually in the desktop links and the compact menu", async () => {
+    render(<Navbar routeList={["home", "album"]} />);
+    const album = screen.getByRole("link", { name: "ALBUM" });
+    expect(album).toHaveAttribute("aria-current", "page");
+    expect(album).toHaveClass("aria-[current=page]:underline");
+    await userEvent.click(screen.getByRole("button", { name: "网站导航" }));
+    const albumItem = await screen.findByRole("menuitem", { name: "ALBUM" });
+    expect(albumItem).toHaveAttribute("aria-current", "page");
+    expect(albumItem).toHaveClass("aria-[current=page]:underline");
   });
 
   it("keeps public navigation available during identity verification", () => {

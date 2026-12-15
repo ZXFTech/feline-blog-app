@@ -6,7 +6,6 @@ import { toast } from "@/components/ProMessage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { LoadingStatus } from "@/components/ui/skeleton";
-import { NeuPanel } from "@/components/ui/neu-panel";
 import { getChecklistItemTrash, restoreChecklistItem } from "@/db/checklistAction";
 import type { ChecklistItemTrashItem } from "@/types/checklist";
 
@@ -190,28 +189,25 @@ export function ChecklistItemTrashDialog({
           {loading !== "initial" && items.length > 0 ? (
             <ul className="flex flex-col gap-3">
               {items.map((item) => (
-                <li key={item.id}>
-                  <NeuPanel
-                    layout="row"
-                    density="compact"
-                    className="items-center justify-between gap-3"
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 p-[var(--spacing-panel-inset-compact)]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold" title={item.detail}>
+                      {item.detail}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      删除于 {new Date(item.deletedAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() => restore(item)}
+                    disabled={loading !== null || restoring !== null || Boolean(unverifiedItemId)}
+                    loading={restoring === item.id}
                   >
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold" title={item.detail}>
-                        {item.detail}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        删除于 {new Date(item.deletedAt).toLocaleString()}
-                      </p>
-                    </div>
-                    <Button
-                      onClick={() => restore(item)}
-                      disabled={loading !== null || restoring !== null || Boolean(unverifiedItemId)}
-                      loading={restoring === item.id}
-                    >
-                      恢复
-                    </Button>
-                  </NeuPanel>
+                    恢复
+                  </Button>
                 </li>
               ))}
             </ul>

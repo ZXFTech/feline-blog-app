@@ -1,6 +1,6 @@
 "use server";
 
-import { resolveCurrentUser } from "@/lib/auth/userAuth";
+import { hasBlogRoles, resolveCurrentUser } from "@/lib/auth/userAuth";
 import { assertBusinessReady } from "@/lib/auth/sdk/business";
 import logger from "@/lib/logger/Logger";
 import { actionResult } from "@/lib/server/actionResult";
@@ -8,6 +8,8 @@ import { classifyDataError, isKnownPrismaError, safeErrorContext } from "@/lib/s
 import { parsePositiveInt } from "@/lib/server/validation";
 import { Prisma } from "../../generated/prisma-postgres/client";
 import db from "@/db/client";
+import { escapeLike } from "@/db/postgres/like";
+import { normalizeBlogManagementSearch } from "@/lib/blog/management-paths";
 
 const publicAuthorSelect = { id: true, username: true, avatar: true } as const;
 const tagInclude = { include: { tag: true } } as const;
@@ -29,18 +31,33 @@ export async function getBlogById(id: unknown) {
         isLiked: false,
         isFavorite: false,
         canEdit: false,
+        interactionUnavailable: false,
         identityUnavailable: auth.status === "temporary_failure",
       });
-    const isLiked = await db.blogLike.findUnique({ where: { blogId_userId: { userId, blogId } } });
-    const isFavorite = await db.blogFavorite.findUnique({
-      where: { blogId_userId: { userId, blogId } },
-    });
-    return actionResult.success({
-      blog,
-      isLiked: !!isLiked,
-      isFavorite: !!isFavorite,
-      canEdit: auth.status === "success" && auth.data.role === "ROOT" && blog.author.id === userId,
-    });
+    const canEdit =
+      auth.status === "success" && auth.data.role === "ROOT" && blog.author.id === userId;
+    try {
+      const [isLiked, isFavorite] = await Promise.all([
+        db.blogLike.findUnique({ where: { blogId_userId: { userId, blogId } } }),
+        db.blogFavorite.findUnique({ where: { blogId_userId: { userId, blogId } } }),
+      ]);
+      return actionResult.success({
+        blog,
+        isLiked: !!isLiked,
+        isFavorite: !!isFavorite,
+        canEdit,
+        interactionUnavailable: false,
+      });
+    } catch (error) {
+      logger.error(safeErrorContext("getBlogInteraction", error, { resourceId: blogId, userId }));
+      return actionResult.success({
+        blog,
+        isLiked: false,
+        isFavorite: false,
+        canEdit,
+        interactionUnavailable: true,
+      });
+    }
   } catch (error) {
     logger.error(
       safeErrorContext("getBlogById", error, { resourceId: blogId, ...(userId ? { userId } : {}) })
@@ -61,17 +78,59 @@ export async function getBlogList(
   };
   try {
     await assertBusinessReady();
-    const blogs = await db.blog.findMany({
-      where,
-      orderBy: [{ createdAt: searchParams.orderBy }, { id: searchParams.orderBy }],
-      include: { author: { select: publicAuthorSelect }, tags: tagInclude },
-      take: pageSize,
-      skip: (pageNum - 1) * pageSize,
-    });
-    const total = await db.blog.count({ where });
-    return actionResult.success({ blogs, pageBean: { pageNum, pageSize }, total });
+    return await db.$transaction(
+      async (tx) => {
+        const total = await tx.blog.count({ where });
+        const page = Math.min(pageNum, Math.max(1, Math.ceil(total / pageSize)));
+        const blogs = await tx.blog.findMany({
+          where,
+          orderBy: [{ createdAt: searchParams.orderBy }, { id: searchParams.orderBy }],
+          include: { author: { select: publicAuthorSelect }, tags: tagInclude },
+          take: pageSize,
+          skip: (page - 1) * pageSize,
+        });
+        return actionResult.success({ blogs, pageBean: { pageNum: page, pageSize }, total });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
+    );
   } catch (error) {
     logger.error(safeErrorContext("getBlogList", error));
+    return actionResult.failure("temporary_failure", "暂时无法读取文章列表");
+  }
+}
+
+export async function getMyBlogList(requestedPage: number, query: unknown = "") {
+  const auth = await hasBlogRoles();
+  if (auth.status !== "success") return auth;
+  const requested = parsePositiveInt(requestedPage);
+  if (!requested) return actionResult.failure("invalid_input", "页码无效");
+  if (typeof query !== "string") return actionResult.failure("invalid_input", "搜索词无效");
+  const keyword = normalizeBlogManagementSearch(query);
+
+  const pageSize = 20;
+  const where: Prisma.BlogWhereInput = {
+    authorId: auth.data.id,
+    delete: false,
+    ...(keyword ? { title: { contains: escapeLike(keyword), mode: "insensitive" } } : {}),
+  };
+  try {
+    return await db.$transaction(
+      async (tx) => {
+        const total = await tx.blog.count({ where });
+        const page = Math.min(requested, Math.max(1, Math.ceil(total / pageSize)));
+        const rows = await tx.blog.findMany({
+          where,
+          orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+          select: { id: true, title: true, updatedAt: true },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        });
+        return actionResult.success({ rows, page, pageSize, total });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
+    );
+  } catch (error) {
+    logger.error(safeErrorContext("getMyBlogList", error, { userId: auth.data.id }));
     return actionResult.failure("temporary_failure", "暂时无法读取文章列表");
   }
 }

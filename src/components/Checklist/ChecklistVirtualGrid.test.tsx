@@ -27,32 +27,93 @@ vi.mock("@/components/Checklist/ChecklistCard", () => ({
   ),
 }));
 vi.mock("react-virtuoso", () => {
-  const List = ({ itemContent }: { itemContent: (index: number) => React.ReactNode }) => (
-    <div>{itemContent(0)}</div>
+  const List = ({
+    itemContent,
+    totalCount,
+  }: {
+    itemContent: (index: number) => React.ReactNode;
+    totalCount: number;
+  }) => (
+    <div>
+      {Array.from({ length: totalCount }, (_, index) => (
+        <div key={index}>{itemContent(index)}</div>
+      ))}
+    </div>
   );
   return { Virtuoso: List, VirtuosoGrid: List };
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
+it(
+  "caps selection at 100 while allowing a selected checklist to be unchecked",
+  { timeout: 15000 },
+  () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    );
+    const query = { expiry: "expired", confirmation: "all", q: "" } satisfies ChecklistListInput;
+    const initial: ChecklistListResult = {
+      items: Array.from({ length: 101 }, (_, index) => ({
+        id: `list-${index}`,
+        revision: 1,
+        name: `清单 ${index + 1}`,
+        themeColor: "blue",
+        expiresAt: "2026-12-12T09:00:00Z",
+        expiryState: "expired",
+        confirmationState: "unconfirmed",
+        itemCount: 1,
+        confirmedCount: 0,
+      })),
+      nextCursor: null,
+      asOf: "2026-12-13T09:00:00Z",
+      serverNow: "2026-12-13T09:00:00Z",
+    };
+    render(<ChecklistVirtualGrid initial={initial} query={query} />);
+    fireEvent.click(screen.getByRole("button", { name: "批量管理" }));
+    const choices = screen.getAllByRole("checkbox");
+    act(() => {
+      for (const choice of choices.slice(0, 100)) choice.click();
+    });
+    expect(screen.getByRole("button", { name: "删除 100 项" })).toBeEnabled();
+    expect(screen.getByText("一次最多选择 100 项")).toBeVisible();
+    expect(choices[100]).toHaveAttribute("aria-disabled", "true");
+    expect(choices[0]).not.toHaveAttribute("aria-disabled", "true");
+
+    fireEvent.click(choices[0]);
+    expect(choices[100]).not.toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(choices[100]);
+    expect(screen.getByRole("button", { name: "删除 100 项" })).toBeEnabled();
+  }
+);
+
 it("keeps the delete error in the open dialog across a new list result", async () => {
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    disconnect() {}
-  });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    }
+  );
   const query = { expiry: "expired", confirmation: "all", q: "" } satisfies ChecklistListInput;
   const initial: ChecklistListResult = {
-    items: [{
-      id: "test-checklist",
-      revision: 1,
-      name: "测试清单",
-      themeColor: "blue",
-      expiresAt: "2026-12-12T09:00:00Z",
-      expiryState: "expired",
-      confirmationState: "unconfirmed",
-      itemCount: 1,
-      confirmedCount: 0,
-    }],
+    items: [
+      {
+        id: "test-checklist",
+        revision: 1,
+        name: "测试清单",
+        themeColor: "blue",
+        expiresAt: "2026-12-12T09:00:00Z",
+        expiryState: "expired",
+        confirmationState: "unconfirmed",
+        itemCount: 1,
+        confirmedCount: 0,
+      },
+    ],
     nextCursor: null,
     asOf: "2026-12-13T09:00:00Z",
     serverNow: "2026-12-13T09:00:00Z",
@@ -74,7 +135,9 @@ it("keeps the delete error in the open dialog across a new list result", async (
   expect(actions.read).toHaveBeenCalledWith([{ id: "test-checklist", revision: 1 }]);
   expect(actions.refresh).not.toHaveBeenCalled();
 
-  rerender(<ChecklistVirtualGrid initial={{ ...initial, items: [...initial.items] }} query={query} />);
+  rerender(
+    <ChecklistVirtualGrid initial={{ ...initial, items: [...initial.items] }} query={query} />
+  );
   expect(within(dialog).getByRole("alert")).toHaveTextContent("未收到删除结果");
   expect(confirm).toBeEnabled();
 });

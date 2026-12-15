@@ -7,6 +7,10 @@ import {
 } from "@/components/Checklist/ChecklistListSearch";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { InputField } from "@/components/ui/input-field";
+import { codePointLength } from "@/lib/server/validation";
+
+const MAX_SEARCH_CODE_POINTS = 100;
 
 export function ChecklistListFilters() {
   const { params, content, setContent, update } = useChecklistListSearch();
@@ -15,24 +19,32 @@ export function ChecklistListFilters() {
 
   return (
     <div className="flex flex-col gap-3" aria-label="清单筛选">
-      <label className="relative block">
-        <span className="sr-only">搜索清单</span>
-        <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <input
-          value={content}
-          maxLength={100}
-          onChange={(event) => setContent(event.target.value)}
-          placeholder="搜索清单或项目"
-          className="min-h-11 w-full rounded-lg bg-background py-2 pr-3 pl-10 text-sm shadow-neu-inset-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-        />
-      </label>
+      <InputField
+        aria-label="搜索清单"
+        prefix={<Search aria-hidden="true" />}
+        placeholder="搜索清单或项目"
+        className="min-h-11 w-full"
+        value={content}
+        clearable
+        onChange={(event) => {
+          const value = event.target.value;
+          const normalized = normalizeChecklistSearch(value);
+          setContent(
+            codePointLength(normalized) <= MAX_SEARCH_CODE_POINTS
+              ? value
+              : Array.from(normalized).slice(0, MAX_SEARCH_CODE_POINTS).join("")
+          );
+        }}
+        onClear={() => {
+          setContent("");
+          update({ q: "" });
+        }}
+      />
       <ButtonGroup aria-label="截止状态">
         <Button
           size="sm"
           variant={expiry === "active" ? "primary" : "default"}
+          aria-pressed={expiry === "active"}
           onClick={() => update({ expiry: "", q: normalizeChecklistSearch(content) })}
         >
           未过期
@@ -40,6 +52,7 @@ export function ChecklistListFilters() {
         <Button
           size="sm"
           variant={expiry === "expired" ? "primary" : "default"}
+          aria-pressed={expiry === "expired"}
           onClick={() => update({ expiry: "expired", q: normalizeChecklistSearch(content) })}
         >
           已过期
@@ -56,6 +69,7 @@ export function ChecklistListFilters() {
             key={value}
             size="sm"
             variant={confirmation === value ? "primary" : "default"}
+            aria-pressed={confirmation === value}
             onClick={() =>
               update({
                 confirmation: value === "all" ? "" : value,
@@ -68,5 +82,21 @@ export function ChecklistListFilters() {
         ))}
       </ButtonGroup>
     </div>
+  );
+}
+
+export function ChecklistResetFilters() {
+  const { setContent, update } = useChecklistListSearch();
+
+  return (
+    <Button
+      className="self-start"
+      onClick={() => {
+        setContent("");
+        update({ expiry: "", confirmation: "", q: "" });
+      }}
+    >
+      重置筛选
+    </Button>
   );
 }

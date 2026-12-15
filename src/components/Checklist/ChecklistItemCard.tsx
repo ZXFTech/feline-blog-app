@@ -88,7 +88,10 @@ export interface ChecklistItemCardProps {
   loading?: boolean;
   draftMode?: boolean;
   editButtonRef?: Ref<HTMLButtonElement>;
+  editButtonDescribedBy?: string;
   toggleButtonRef?: Ref<HTMLButtonElement>;
+  detailButtonRef?: Ref<HTMLButtonElement>;
+  deleteButtonRef?: Ref<HTMLButtonElement>;
 }
 
 export function ChecklistItemCard({
@@ -106,7 +109,10 @@ export function ChecklistItemCard({
   loading = false,
   draftMode = false,
   editButtonRef,
+  editButtonDescribedBy,
   toggleButtonRef,
+  detailButtonRef,
+  deleteButtonRef,
 }: ChecklistItemCardProps) {
   const c = SIZE_CONFIG[size];
   const lastToggle = useRef(0);
@@ -165,6 +171,7 @@ export function ChecklistItemCard({
             size="icon"
             disabled={loading}
             aria-label="查看清单项详情"
+            ref={detailButtonRef}
             className={cn("pointer-events-auto", selectionMode && "invisible")}
             onClick={() => onOpenDetail(item)}
           >
@@ -224,6 +231,7 @@ export function ChecklistItemCard({
             variant="danger"
             disabled={loading}
             aria-label="删除清单项"
+            ref={deleteButtonRef}
             onClick={() => onDelete(item)}
           >
             <Trash2 />
@@ -235,6 +243,7 @@ export function ChecklistItemCard({
         {showActions && onEdit ? (
           <Button
             ref={editButtonRef}
+            aria-describedby={editButtonDescribedBy}
             type="button"
             size="icon"
             variant="primary"

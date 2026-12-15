@@ -8,6 +8,7 @@ import {
   saveBlogDraft,
 } from "@/db/blogDraftAction";
 import type { DraftAdapter } from "@/lib/blog/draft-controller";
+import { BLOG_NEW_PATH } from "@/lib/blog/management-paths";
 import type { BlogEditorSeed } from "@/types/blog-draft";
 import type { TagData } from "@/components/TagEditor";
 import { useCallback, useRef, useState } from "react";
@@ -23,7 +24,7 @@ const adapter: DraftAdapter = {
   publish: publishBlogDraft,
   load: (draftId, blogId) => (blogId === null ? getBlogDraft(draftId) : getBlogEditorData(blogId)),
   onSaved(draftId) {
-    if (window.location.pathname !== "/blog/new") return;
+    if (window.location.pathname !== BLOG_NEW_PATH) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("draft") === draftId) return;
     url.searchParams.set("draft", draftId);
@@ -44,6 +45,8 @@ export default function BlogEditor({
   const [readingTags, setReadingTags] = useState(false);
   const [tagReceipt, setTagReceipt] = useState("");
   const reading = useRef(false);
+  const tagTrigger = useRef<HTMLButtonElement>(null);
+  const retryTagsButton = useRef<HTMLButtonElement>(null);
 
   async function reloadTags() {
     if (reading.current) return;
@@ -52,8 +55,13 @@ export default function BlogEditor({
     setTagReceipt("");
     try {
       const result = await getAllTags();
+      if (result.status === "success") {
+        if (retryTagsButton.current && document.activeElement === retryTagsButton.current) {
+          tagTrigger.current?.focus();
+        }
+        setTagReceipt("已重新读取现有标签。");
+      }
       setTagOptions(result);
-      if (result.status === "success") setTagReceipt("已重新读取现有标签。");
     } catch {
       setTagOptions({ status: "temporary_failure", message: "暂时无法读取已有标签。" });
     } finally {
@@ -69,35 +77,38 @@ export default function BlogEditor({
     [router]
   );
   return (
-    <BlogEditorSession
-      seed={seed}
-      adapter={adapter}
-      optionTags={tagOptions.status === "success" ? tagOptions.data : noOptions}
-      tagOptionsNotice={
-        <>
-          <LoadingStatus>{readingTags ? "正在读取已有标签" : tagReceipt}</LoadingStatus>
-          {tagOptions.status !== "success" ? (
-            <div
-              className="flex flex-wrap items-center gap-[var(--spacing-panel-gap-default)] p-0"
-            >
-              <p role="alert">暂时无法读取已有标签，当前编辑内容已保留。</p>
-              {tagOptions.status === "unauthenticated" ? (
-                <StyledLink href="/login" target="_blank" rel="noopener noreferrer">
-                  在新标签页登录
-                </StyledLink>
-              ) : null}
-              <Button
-                loading={readingTags}
-                focusableWhenDisabled
-                onClick={() => void reloadTags()}
-              >
-                重新读取已有标签
-              </Button>
-            </div>
-          ) : null}
-        </>
-      }
-      onNavigate={navigate}
-    />
+    <main>
+      <BlogEditorSession
+        pageTitle={seed.blogId === null ? "新建文章" : "编辑文章"}
+        seed={seed}
+        adapter={adapter}
+        optionTags={tagOptions.status === "success" ? tagOptions.data : noOptions}
+        tagEditorTriggerRef={tagTrigger}
+        tagOptionsNotice={
+          <>
+            <LoadingStatus>{readingTags ? "正在读取已有标签" : tagReceipt}</LoadingStatus>
+            {tagOptions.status !== "success" ? (
+              <div className="flex flex-wrap items-center gap-panel-gap-default p-0">
+                <p role="alert">暂时无法读取已有标签，当前编辑内容已保留。</p>
+                {tagOptions.status === "unauthenticated" ? (
+                  <StyledLink href="/login" target="_blank" rel="noopener noreferrer">
+                    在新标签页登录
+                  </StyledLink>
+                ) : null}
+                <Button
+                  ref={retryTagsButton}
+                  loading={readingTags}
+                  focusableWhenDisabled
+                  onClick={() => void reloadTags()}
+                >
+                  重新读取已有标签
+                </Button>
+              </div>
+            ) : null}
+          </>
+        }
+        onNavigate={navigate}
+      />
+    </main>
   );
 }

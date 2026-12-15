@@ -25,14 +25,21 @@ vi.mock("@/db/client", () => ({
   },
 }));
 
-import { addTodo, deleteTodo, getTodoById, getTodoList, updateTodo } from "./todoAction";
+import {
+  addTodo,
+  deleteTodo,
+  getTodoById,
+  getTodoByTags,
+  getTodoList,
+  updateTodo,
+} from "./todoAction";
 
 describe("todo actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.hasTodoRoles.mockResolvedValue({
       status: "success",
-      data: { id: "root-1", role: "ROOT" },
+      data: { id: "user-1", role: "USER" },
     });
     mocks.transaction.mockImplementation(async (value: unknown) => {
       if (Array.isArray(value)) return [[], 4, 2];
@@ -43,11 +50,17 @@ describe("todo actions", () => {
     });
   });
 
-  it("AC-2 forwards authorization failures before data access", async () => {
-    mocks.hasTodoRoles.mockResolvedValue({ status: "forbidden", message: "没有权限" });
+  it("AC-2 denies anonymous reads and writes before data access", async () => {
+    mocks.hasTodoRoles.mockResolvedValue({ status: "unauthenticated", message: "请登录" });
 
-    await expect(getTodoList()).resolves.toMatchObject({ status: "forbidden" });
+    await expect(getTodoList()).resolves.toMatchObject({ status: "unauthenticated" });
+    await expect(addTodo({ content: "cat" })).resolves.toMatchObject({ status: "unauthenticated" });
+    await expect(updateTodo({ id: 7, finished: true })).resolves.toMatchObject({
+      status: "unauthenticated",
+    });
+    await expect(deleteTodo(7)).resolves.toMatchObject({ status: "unauthenticated" });
     expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.updateMany).not.toHaveBeenCalled();
   });
 
   it("AC-3 AC-11 scopes lists and totals while keeping filter semantics distinct", async () => {
@@ -58,17 +71,18 @@ describe("todo actions", () => {
     expect(mocks.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          userId: "root-1",
+          userId: "user-1",
           delete: false,
           finished: false,
           content: { contains: "cat", mode: "insensitive" },
         },
+        include: { tags: { where: { tag: { userId: "user-1" } }, include: { tag: true } } },
         orderBy: { createAt: "asc" },
       })
     );
-    expect(mocks.count).toHaveBeenNthCalledWith(1, { where: { userId: "root-1", delete: false } });
+    expect(mocks.count).toHaveBeenNthCalledWith(1, { where: { userId: "user-1", delete: false } });
     expect(mocks.count).toHaveBeenNthCalledWith(2, {
-      where: { userId: "root-1", delete: false, finished: true },
+      where: { userId: "user-1", delete: false, finished: true },
     });
   });
 
@@ -90,13 +104,13 @@ describe("todo actions", () => {
       addTodo({ content: " cat ", tags: [{ content: " pet ", color: " blue " }] })
     ).resolves.toEqual({ status: "success", data: { result: { id: 3, content: "cat" } } });
     expect(mocks.tagUpsert).toHaveBeenCalledWith({
-      where: { userId_content: { userId: "root-1", content: "pet" } },
+      where: { userId_content: { userId: "user-1", content: "pet" } },
       update: { color: "blue" },
-      create: { content: "pet", color: "blue", userId: "root-1" },
+      create: { content: "pet", color: "blue", userId: "user-1" },
     });
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ userId: "root-1", finished: false }),
+        data: expect.objectContaining({ userId: "user-1", finished: false }),
       })
     );
   });
@@ -108,9 +122,23 @@ describe("todo actions", () => {
       status: "not_found",
     });
     expect(mocks.findFirst).toHaveBeenCalledWith({
-      where: { id: 7, userId: "root-1", delete: false },
+      where: { id: 7, userId: "user-1", delete: false },
     });
     expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("AC-3 keeps the owner check on the update itself", async () => {
+    mocks.findFirst.mockResolvedValue({ id: 7 });
+    mocks.update.mockResolvedValue({ id: 7 });
+
+    await expect(updateTodo({ id: 7, finished: true })).resolves.toEqual({
+      status: "success",
+      data: { id: 7 },
+    });
+    expect(mocks.update).toHaveBeenCalledWith({
+      where: { id: 7, userId: "user-1", delete: false },
+      data: { finished: true },
+    });
   });
 
   it("AC-3 AC-10 soft deletes by requested target state and owner", async () => {
@@ -118,7 +146,7 @@ describe("todo actions", () => {
 
     await expect(deleteTodo(7)).resolves.toEqual({ status: "success", data: { todoId: 7 } });
     expect(mocks.updateMany).toHaveBeenCalledWith({
-      where: { id: 7, userId: "root-1" },
+      where: { id: 7, userId: "user-1" },
       data: { delete: true },
     });
   });
@@ -128,7 +156,24 @@ describe("todo actions", () => {
 
     await expect(getTodoById(7)).resolves.toMatchObject({ status: "not_found" });
     expect(mocks.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 7, userId: "root-1", delete: false } })
+      expect.objectContaining({ where: { id: 7, userId: "user-1", delete: false } })
     );
+  });
+
+  it("filters and projects only the current user's tags on their todos", async () => {
+    const start = new Date("2026-12-01T00:00:00Z");
+    const end = new Date("2026-12-02T00:00:00Z");
+    mocks.findMany.mockResolvedValue([]);
+
+    await expect(getTodoByTags(["pet"], start, end)).resolves.toMatchObject({ status: "success" });
+    expect(mocks.findMany).toHaveBeenCalledWith({
+      where: {
+        userId: "user-1",
+        tags: { some: { tag: { userId: "user-1", content: { in: ["pet"] } } } },
+        createAt: { gte: start, lte: end },
+        delete: false,
+      },
+      include: { tags: { where: { tag: { userId: "user-1" } }, include: { tag: true } } },
+    });
   });
 });

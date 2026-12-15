@@ -11,6 +11,13 @@ const nextConfig = {
       ? (sdkDevelopmentDirectories.get(process.env.FELINE_SDK_DEV_TARGET ?? "") ?? ".next")
       : ".next",
   allowedDevOrigins: ["blog.user-center.test"],
+  async redirects() {
+    return [
+      { source: "/blog/new", destination: "/saas/blog/new", permanent: true },
+      { source: "/blog/drafts", destination: "/saas/blog/drafts", permanent: true },
+      { source: "/blog/edit/:id", destination: "/saas/blog/edit/:id", permanent: true },
+    ];
+  },
   outputFileTracingIncludes: {
     "/*": ["./config/user-center.production.profiles.json"],
   },

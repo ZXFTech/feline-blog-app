@@ -6,6 +6,7 @@ import { getSdkConfiguration } from "@/lib/auth/sdk/config";
 import { validateReturnTo } from "@user-center/next-better-auth/public";
 import { SdkConfigurationError } from "@/lib/auth/sdk/configuration";
 import { safeErrorContext } from "@/lib/server/error";
+import { isSaasPath, saasReturnTo } from "@/lib/blog/management-paths";
 import logger from "@/lib/logger/Logger";
 export async function proxy(req: NextRequest) {
   if (req.nextUrl.pathname === "/auth/user-center/error" && req.nextUrl.search)
@@ -15,6 +16,9 @@ export async function proxy(req: NextRequest) {
   headers.delete("x-user-id");
   headers.delete("x-user-role");
   const pathname = req.nextUrl.pathname;
+  const saas = isSaasPath(pathname);
+  if (saas) headers.set("x-feline-saas-search", req.nextUrl.search);
+  else headers.delete("x-feline-saas-search");
   const accountSurface =
     /^\/(?:auth|login|register|profile|maintenance)(?:\/|$)/.test(pathname) ||
     pathname === "/album" ||
@@ -78,13 +82,15 @@ export async function proxy(req: NextRequest) {
       try {
         const principal = await getSdkIntegration().getPrincipal(req.headers);
         if (principal.status === "mapping-required") {
-          const returnTo = validateReturnTo(pathname, getSdkConfiguration().manifest);
+          const targetPath = saas ? saasReturnTo(pathname, req.nextUrl.search) : pathname;
+          const returnTo = validateReturnTo(targetPath, getSdkConfiguration().manifest);
           const target = new URL("/auth/setup", req.url);
           target.searchParams.set("returnTo", returnTo);
           const response = NextResponse.redirect(target, 303);
           response.headers.set("Cache-Control", "no-store");
           return response;
         }
+        return maintenanceResponse(principal.status === "authenticated");
       } catch {
         /* Dependency failure keeps the business surface closed. */
       }
@@ -93,7 +99,8 @@ export async function proxy(req: NextRequest) {
   }
   const response = NextResponse.next({ request: { headers } });
   if (
-    /^\/(?:auth|login|register|profile|api\/(?:auth|me|account))(?:\/|$)/.test(req.nextUrl.pathname)
+    saas ||
+    /^\/(?:auth|login|register|profile|api\/(?:auth|me|account))(?:\/|$)/.test(pathname)
   ) {
     response.headers.set("Cache-Control", "no-store");
     response.headers.set(

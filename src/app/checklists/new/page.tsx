@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import Content from "@/components/Content";
 import { ChecklistFormScreen } from "@/components/Checklist/ChecklistFormScreen";
 import { NeuPanel } from "@/components/ui/neu-panel";
-import { StyledLink } from "@/components/ui/styled-link";
+import { buttonVariants } from "@/components/ui/button";
 import { requireAuth } from "@/lib/auth/userAuth";
 
 export default async function NewChecklistPage() {
@@ -21,13 +21,19 @@ export default async function NewChecklistPage() {
             <ChecklistFormScreen createRequestId={randomUUID()} />
           </NeuPanel>
         ) : (
-          <NeuPanel density="comfortable">
+          <section className="flex flex-col gap-[var(--spacing-panel-gap-comfortable)] p-[var(--spacing-panel-inset-comfortable)]">
             <h2 className="text-lg font-semibold">{auth.status === "temporary_failure" ? "认证服务暂时不可用" : "请先登录"}</h2>
             <p className="text-sm text-muted-foreground">{auth.status === "temporary_failure" ? auth.message : "登录后才能把清单保存到你的账号。"}</p>
-            <StyledLink href={auth.status === "temporary_failure" ? "/checklists/new" : "/login"} variant="primary">
+            <a
+              href={auth.status === "temporary_failure" ? "/checklists/new" : "/login?returnTo=%2Fchecklists%2Fnew"}
+              className={buttonVariants({
+                variant: "primary",
+                className: auth.status === "temporary_failure" ? undefined : "self-start",
+              })}
+            >
               {auth.status === "temporary_failure" ? "重试" : "前往登录"}
-            </StyledLink>
-          </NeuPanel>
+            </a>
+          </section>
         )}
       </main>
     </Content>

@@ -1,19 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { toast as message } from "../ProMessage";
+import { toast } from "@/components/ProMessage";
 import { Button } from "@/components/ui/button";
 import { InputField } from "@/components/ui/input-field";
 import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
-import TagEditor, { TagData } from "../TagEditor";
+import TagEditor, { type TagData } from "@/components/TagEditor";
 import { TagTodo } from "@/types/todo";
 import { addTodo, updateTodo } from "@/db/todoAction";
-import { Tag } from "../../../generated/prisma-postgres/client";
 import { useRouter } from "next/navigation";
 import { getOptionTagsById } from "@/db/tagAction";
 import { actionMessage } from "@/lib/server/actionResult";
-import { cn } from "@/lib/utils";
 
 const Modal = dynamic(() => import("@/components/Modal"), { ssr: false });
 
@@ -38,15 +36,17 @@ type TagOptionsResult = { key: string } & (
 
 const TodoEditorBar = ({ visible, todo, onOk, onClose }: EditorProps) => {
   const router = useRouter();
+  const contentId = useId();
+  const savingRef = useRef(false);
   const [loading, setLoading] = useState(false);
   const [validateMessage, setValidateMessage] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [tagOptions, setTagOptions] = useState<TagOptionsResult | null>(null);
   const [tagRetry, setTagRetry] = useState(0);
   const todoId = todo?.id;
   const tagRequestKey = `${todoId ?? "new"}:${tagRetry}`;
   const currentTagOptions = tagOptions?.key === tagRequestKey ? tagOptions : null;
   const tagOptionsLoading = visible && !currentTagOptions;
-  const [shake, setShake] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -97,71 +97,56 @@ const TodoEditorBar = ({ visible, todo, onOk, onClose }: EditorProps) => {
     };
   }, [todo]);
 
-  const resetStatus = useCallback(() => {
-    setShake(false);
-    setValidateMessage("");
-    setTodoData(initialTodoData);
-    setLoading(false);
-  }, [setShake, setValidateMessage, setTodoData, setLoading, initialTodoData]);
-
   useEffect(() => {
     setTodoData(initialTodoData);
   }, [initialTodoData]);
 
   const onDataChange = useCallback((key: keyof TagTodo, value: TagTodo[keyof TagTodo]) => {
+    setSaveError("");
     setTodoData((prev) => ({
       ...prev,
       [key]: value,
     }));
   }, []);
 
-  const handleClose = useCallback(() => {
-    setTodoData(INITIAL_TODO_DATA);
-    resetStatus();
+  const handleClose = () => {
+    if (savingRef.current) return;
+    setValidateMessage("");
+    setSaveError("");
+    setTodoData(initialTodoData);
     onClose?.();
-  }, [onClose, resetStatus]);
-
-  const handleTodo = useCallback(async () => {
-    setLoading(true);
-    try {
-      if (todo) {
-        if (!todo?.id) {
-          throw new Error("未找到 todo");
-        }
-        const result = await updateTodo({
-          id: todo.id,
-          content: todoData.content,
-          tags: todoData.tags as Tag[],
-        });
-        if (result.status !== "success") throw new Error(result.message);
-      } else {
-        const result = await addTodo({ content: todoData.content, tags: todoData.tags });
-        if (result.status !== "success") throw new Error(result.message);
-      }
-      message.success("添加成功!");
-    } catch (error) {
-      message.error("添加失败," + error);
-    } finally {
-      setShake(false);
-      setLoading(false);
-      router.refresh();
-    }
-  }, [todoData, router, todo]);
+  };
 
   const handleOk = async () => {
+    if (savingRef.current) return;
     if (!todoData.content?.trim()) {
-      setValidateMessage("todo 内容不能为空");
-      setShake(false);
-      requestAnimationFrame(() => setShake(true));
+      setValidateMessage("请输入待办内容");
       return;
     }
-    if (validateMessage) setValidateMessage("");
+    if (todo && !todo.id) {
+      setSaveError("未找到待办");
+      return;
+    }
 
-    await handleTodo();
-
-    setTodoData(INITIAL_TODO_DATA);
-    if (onOk) {
-      onOk();
+    savingRef.current = true;
+    setLoading(true);
+    setSaveError("");
+    try {
+      const draft = { content: todoData.content, tags: todoData.tags };
+      const result = todo ? await updateTodo({ id: todo.id, ...draft }) : await addTodo(draft);
+      if (result.status !== "success") {
+        setSaveError(actionMessage(result));
+        return;
+      }
+      toast.success(todo ? "待办已更新" : "待办已添加");
+      setTodoData(INITIAL_TODO_DATA);
+      onOk?.();
+      router.refresh();
+    } catch {
+      setSaveError("暂时无法保存待办，请重试");
+    } finally {
+      savingRef.current = false;
+      setLoading(false);
     }
   };
 
@@ -171,15 +156,16 @@ const TodoEditorBar = ({ visible, todo, onOk, onClose }: EditorProps) => {
       visible={visible}
       onClose={handleClose}
       onOk={handleOk}
-      title="新增 Todo"
+      title={todo ? "编辑待办" : "新增待办"}
     >
-      <div className=" mb-4">
+      <fieldset disabled={loading} aria-busy={loading} className="flex min-w-0 flex-col gap-3">
+        <label htmlFor={contentId} className="sr-only">
+          待办内容
+        </label>
         <InputField
-          disabled={loading}
-          className={cn("w-full mb-1", {
-            "input-shake": shake,
-            "border-red-700!": validateMessage,
-          })}
+          id={contentId}
+          aria-invalid={Boolean(validateMessage) || undefined}
+          aria-describedby={validateMessage ? `${contentId}-error` : undefined}
           value={todoData?.content || ""}
           autoComplete="off"
           onChange={(value) => {
@@ -187,32 +173,41 @@ const TodoEditorBar = ({ visible, todo, onOk, onClose }: EditorProps) => {
             onDataChange("content", value.target.value);
           }}
         />
-        {validateMessage && <span className="text-red-700 text-sm">{validateMessage}</span>}
-      </div>
-      <LoadingStatus>{tagOptionsLoading ? "正在读取可选标签…" : ""}</LoadingStatus>
-      <div className="space-y-2" aria-busy={tagOptionsLoading || undefined}>
-        <TagEditor
-          value={todoData.tags || []}
-          setValue={(tags) => onDataChange("tags", tags)}
-          options={
-            currentTagOptions?.status === "ready" ? currentTagOptions.options : EMPTY_TAG_OPTIONS
-          }
-        />
-        {tagOptionsLoading ? (
-          <Skeleton className="h-3 w-20" />
-        ) : currentTagOptions?.status === "failed" ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <p role="alert" className="text-sm text-destructive">
-              {currentTagOptions.message}
-            </p>
-            {currentTagOptions.retryable ? (
-              <Button size="sm" onClick={() => setTagRetry((attempt) => attempt + 1)}>
-                重试读取标签
-              </Button>
-            ) : null}
-          </div>
+        {validateMessage ? (
+          <p id={`${contentId}-error`} role="alert" className="text-sm text-destructive">
+            {validateMessage}
+          </p>
         ) : null}
-      </div>
+        <LoadingStatus>{tagOptionsLoading ? "正在读取可选标签…" : ""}</LoadingStatus>
+        <div className="space-y-2" aria-busy={tagOptionsLoading || undefined}>
+          <TagEditor
+            value={todoData.tags || []}
+            setValue={(tags) => onDataChange("tags", tags)}
+            options={
+              currentTagOptions?.status === "ready" ? currentTagOptions.options : EMPTY_TAG_OPTIONS
+            }
+          />
+          {tagOptionsLoading ? (
+            <Skeleton className="h-3 w-20" />
+          ) : currentTagOptions?.status === "failed" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="alert" className="text-sm text-destructive">
+                {currentTagOptions.message}
+              </p>
+              {currentTagOptions.retryable ? (
+                <Button size="sm" onClick={() => setTagRetry((attempt) => attempt + 1)}>
+                  重试读取标签
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        {saveError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {saveError}
+          </p>
+        ) : null}
+      </fieldset>
     </Modal>
   );
 };

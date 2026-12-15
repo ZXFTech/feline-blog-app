@@ -1,5 +1,4 @@
 "use client";
-import { toast as message } from "@/components/ProMessage";
 import TodoEditorBar from "@/components/Todo/TodoEditorBar";
 import React, { useState } from "react";
 import TodoDatePart from "@/components/Todo/TodoDatePart";
@@ -10,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useSoundManager } from "@/hooks/useSoundManager";
 import { SEARCH_DEBOUNCE_MS, useListSearch } from "@/hooks/use-list-search";
 import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
-import { NeuPanel } from "@/components/ui/neu-panel";
+import { actionResult } from "@/lib/server/actionResult";
 
 interface Props {
   todoList: { [key: string]: TagTodo[] };
@@ -40,33 +39,20 @@ function TodoList({ todoList, filtered }: Props) {
   const [panelVisible, setPanelVisible] = useState(false);
 
   const updateTodoById = async (todo: TagTodo) => {
-    try {
-      if (!todo.id) {
-        throw new Error("未找到 todo");
-      }
-      await unlock();
-      await play("notify");
-      const result = await updateTodo({
-        id: todo.id,
-        finished: !todo.finished,
-      });
-      if (result.status !== "success") throw new Error(result.message);
-    } catch (error) {
-      message.error("更新失败" + error);
-    } finally {
+    if (!todo.id) return actionResult.failure("not_found", "未找到这项待办");
+    await unlock();
+    const result = await updateTodo({ id: todo.id, finished: !todo.finished });
+    if (result.status === "success") {
+      void play("notify");
       router.refresh();
     }
+    return result;
   };
 
   const deleteTodoById = async (todoId: number) => {
-    try {
-      const result = await deleteTodo(todoId);
-      if (result.status !== "success") throw new Error(result.message);
-    } catch (error) {
-      message.error("删除失败." + error);
-    } finally {
-      router.refresh();
-    }
+    const result = await deleteTodo(todoId);
+    if (result.status === "success") router.refresh();
+    return result;
   };
 
   const editTodo = (todo: TagTodo) => {
@@ -94,9 +80,9 @@ function TodoList({ todoList, filtered }: Props) {
           <p className="text-sm text-muted-foreground">以下为上一组条件的待办。</p>
         ) : null}
         {!hasResults && !search.pending ? (
-          <NeuPanel>
-            <p>{filtered ? "没有符合条件的待办。可以调整搜索词或状态筛选。" : "还没有待办。"}</p>
-          </NeuPanel>
+          <p className="p-[var(--spacing-panel-inset-default)]">
+            {filtered ? "没有符合条件的待办。可以调整搜索词或状态筛选。" : "还没有待办。"}
+          </p>
         ) : null}
         {dateKeys.map((key) => {
           return (

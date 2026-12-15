@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "../../generated/prisma-postgres/client";
 import db from "@/db/client";
+import { escapeLike } from "@/db/postgres/like";
 import { applicationObject } from "@/db/postgres/schema";
 import { requireAuth } from "@/lib/auth/userAuth";
 import { actionResult } from "@/lib/server/actionResult";
@@ -29,10 +30,6 @@ import type {
 const PAGE_SIZE = 24;
 const RESTORE_MS = 30 * 24 * 60 * 60 * 1000;
 const UNDO_MS = 10_000;
-
-function escapeLike(value: string) {
-  return value.replace(/[\\%_]/g, "\\$&");
-}
 
 type ChecklistProjection = Prisma.ChecklistGetPayload<{
   include: { items: { where: { deletedAt: null }; orderBy: { createdOrder: "asc" } } };

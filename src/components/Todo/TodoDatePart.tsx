@@ -2,13 +2,14 @@
 
 import { TagTodo } from "@/types/todo";
 import Tag from "../Tag";
-import TodoItem from "./TodoItem";
+import TodoItem, { type TodoCompletion } from "./TodoItem";
+import type { ActionResult } from "@/lib/server/actionResult";
 
 interface Props {
   dateKey: string;
   todoList: TagTodo[];
-  handleClick: (todo: TagTodo) => void | Promise<void>;
-  handleDelete?: (todoId: number) => void;
+  handleClick: TodoCompletion;
+  handleDelete?: (todoId: number) => Promise<ActionResult<{ todoId: number }>>;
   handleUpdate: (todo: TagTodo) => void;
 }
 

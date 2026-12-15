@@ -1,13 +1,13 @@
 "use client";
 
 import { useLinkStatus } from "next/link";
-import Icon from "@/components/Icon";
 import { Button } from "@/components/ui/button";
 import { NeuSurface } from "@/components/ui/neu-surface";
 import { InputField } from "@/components/ui/input-field";
 import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
-import { StyledLink } from "@/components/ui/styled-link";
+import { StyledLink, type StyledLinkProps } from "@/components/ui/styled-link";
 import { SEARCH_DEBOUNCE_MS, useListSearch } from "@/hooks/use-list-search";
+import { BLOG_MANAGEMENT_PATH } from "@/lib/blog/management-paths";
 import { cn } from "@/lib/utils";
 
 export function BlogListOperationBar({
@@ -19,6 +19,7 @@ export function BlogListOperationBar({
 }) {
   const { params, content, setContent, pending, update } = useListSearch({
     delayMs: SEARCH_DEBOUNCE_MS,
+    resetPageOnSearch: true,
   });
   const orderAscending = params.get("orderBy") === "asc";
 
@@ -48,20 +49,16 @@ export function BlogListOperationBar({
               orderAscending ? "keyboard_double_arrow_down" : "keyboard_double_arrow_up"
             }
             className="p-1!"
-            onClick={() => update({ orderBy: orderAscending ? "desc" : "asc", content })}
+            onClick={() => update({ orderBy: orderAscending ? "desc" : "asc", content, page: "" })}
           >
             <span className="font-medium tracking-wider">
               {orderAscending ? "按时间倒序" : "按时间正序"}
             </span>
           </Button>
           {canWrite ? (
-            <>
-              <StyledLink href="/blog/new">
-                <Icon aria-hidden="true" icon="add_box" />
-                <span className="font-medium tracking-wider">新建</span>
-              </StyledLink>
-              <StyledLink href="/blog/drafts">我的草稿</StyledLink>
-            </>
+            <StyledLink href={BLOG_MANAGEMENT_PATH}>
+              <span className="font-medium tracking-wider">博客管理</span>
+            </StyledLink>
           ) : null}
         </div>
       </NeuSurface>
@@ -91,9 +88,12 @@ function BlogPaginationHint() {
   );
 }
 
-export function BlogPaginationLink({ href, children }: { href: string; children: string }) {
+export function BlogPaginationLink({
+  children,
+  ...link
+}: Pick<StyledLinkProps, "href" | "onClick" | "prefetch"> & { children: string }) {
   return (
-    <StyledLink href={href} aria-label={children} className="relative">
+    <StyledLink {...link} aria-label={children} className="relative">
       {children}
       <BlogPaginationHint />
     </StyledLink>

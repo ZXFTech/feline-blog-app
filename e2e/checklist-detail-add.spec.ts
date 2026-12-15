@@ -117,9 +117,9 @@ test("detail adds at the front, cancels drafts and confines scrolling to item li
     const signedIn = await authPost(page.request, "login", account);
     expect(signedIn.ok()).toBe(true);
     await page.goto(`/checklists?expiry=expired&q=${encodeURIComponent(marker)}`);
-    await expect(page.getByRole("heading", { name: "没有已过期的清单" })).toBeVisible();
-    const resetFilters = page.getByRole("link", { name: "重置筛选" });
-    await expect(resetFilters).toHaveAttribute("href", "/checklists");
+    await expect(page.getByRole("heading", { name: "没有符合条件的清单" })).toBeVisible();
+    const resetFilters = page.getByRole("button", { name: "重置筛选" });
+    await expect(resetFilters).toBeEnabled();
     await page.screenshot({
       path: `test-results/checklist-expired-empty-${info.project.name}.png`,
     });

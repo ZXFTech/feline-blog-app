@@ -20,6 +20,7 @@ interface ChecklistDeleteDialogProps {
   confirmDisabled?: boolean;
   onConfirm: () => Promise<string | void>;
   onClose: () => void;
+  returnFocus?: () => void;
 }
 
 export function ChecklistDeleteDialog({
@@ -30,6 +31,7 @@ export function ChecklistDeleteDialog({
   confirmDisabled = false,
   onConfirm,
   onClose,
+  returnFocus,
 }: ChecklistDeleteDialogProps) {
   const pendingRef = useRef(false);
   const [pending, setPending] = useState(false);
@@ -64,7 +66,17 @@ export function ChecklistDeleteDialog({
         if (!next && !pendingRef.current) close();
       }}
     >
-      <AlertDialogContent aria-busy={pending}>
+      <AlertDialogContent
+        aria-busy={pending}
+        onCloseAutoFocus={
+          returnFocus
+            ? (event) => {
+                event.preventDefault();
+                returnFocus();
+              }
+            : undefined
+        }
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{children}</AlertDialogDescription>

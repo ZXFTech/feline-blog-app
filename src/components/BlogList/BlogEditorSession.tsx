@@ -1,8 +1,8 @@
-/* eslint-disable @next/next/no-html-link-for-pages -- Explicit editor exit and confirmed publication links use document navigation for recovery. */
 "use client";
 
 import {
   type ReactNode,
+  type Ref,
   startTransition,
   useEffect,
   useRef,
@@ -23,22 +23,30 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { DraftController, type DraftAdapter } from "@/lib/blog/draft-controller";
+import { BLOG_TITLE_MAX_LENGTH } from "@/lib/blog/draft-validation";
+import { BLOG_DRAFTS_PATH } from "@/lib/blog/management-paths";
+import { codePointLength } from "@/lib/server/validation";
 import type { BlogEditorSeed } from "@/types/blog-draft";
 import type { TagData } from "@/components/TagEditor";
 
-type Retry = "save" | "publication" | "exit";
-
 interface Props {
+  pageTitle?: string;
   seed: BlogEditorSeed;
   adapter: DraftAdapter;
   optionTags?: TagData[];
+  tagEditorTriggerRef?: Ref<HTMLButtonElement>;
   tagOptionsNotice?: ReactNode;
   onNavigate: (href: string) => void;
 }
+
+type Retry = "save" | "publication" | "exit";
+
 export function BlogEditorSession({
+  pageTitle,
   seed,
   adapter,
   optionTags = [],
+  tagEditorTriggerRef,
   tagOptionsNotice,
   onNavigate,
 }: Props) {
@@ -53,21 +61,27 @@ export function BlogEditorSession({
   return (
     <EditorSessionInstance
       key={controller.sessionId}
+      pageTitle={pageTitle}
       controller={controller}
       optionTags={optionTags}
+      tagEditorTriggerRef={tagEditorTriggerRef}
       tagOptionsNotice={tagOptionsNotice}
       onNavigate={onNavigate}
     />
   );
 }
 function EditorSessionInstance({
+  pageTitle,
   controller,
   optionTags,
+  tagEditorTriggerRef,
   tagOptionsNotice,
   onNavigate,
 }: {
+  pageTitle?: string;
   controller: DraftController;
   optionTags: TagData[];
+  tagEditorTriggerRef?: Ref<HTMLButtonElement>;
   tagOptionsNotice?: ReactNode;
   onNavigate: (href: string) => void;
 }) {
@@ -77,9 +91,12 @@ function EditorSessionInstance({
     controller.getState
   );
   const [dialog, setDialog] = useState<"load" | "exit" | null>(null);
+  const dialogOpener = useRef<HTMLButtonElement | null>(null);
+  const [titleError, setTitleError] = useState("");
   const [exitFailed, setExitFailed] = useState(false);
   const [copyMessage, setCopyMessage] = useState("");
   const [copyFailed, setCopyFailed] = useState(false);
+  const [bodyResetKey, setBodyResetKey] = useState(0);
   const [navigationMessage, setNavigationMessage] = useState("");
   const [pendingRetry, setPendingRetry] = useState<Retry | null>(null);
   const retryInProgress = useRef(false);
@@ -118,7 +135,7 @@ function EditorSessionInstance({
         setExitFailed(true);
         return;
       }
-      onNavigate("/blog/drafts");
+      onNavigate(BLOG_DRAFTS_PATH);
     } catch {
       setNavigationMessage("暂时无法离开，请通过退出编辑入口重试。");
     } finally {
@@ -150,8 +167,9 @@ function EditorSessionInstance({
         : state.phase === "saving" || pendingRetry === "save" || pendingRetry === "exit"
           ? "正在保存草稿…"
           : "";
-  const message = pendingMessage || (
-    state.publication === "success"
+  const message =
+    pendingMessage ||
+    (state.publication === "success"
       ? state.result?.publicationState === "deleted"
         ? "发布已完成，但文章现已删除"
         : "发布已完成"
@@ -165,18 +183,29 @@ function EditorSessionInstance({
               ? "有修改尚未保存"
               : state.phase === "saved"
                 ? "草稿已保存"
-                : "修改后自动保存草稿，提交后公开。"
-  );
+                : "修改后自动保存草稿，提交后公开。");
   return (
     <MarkdownEditor
+      pageTitle={pageTitle}
       blog={state.snapshot}
+      bodyResetKey={bodyResetKey}
       optionTags={optionTags}
+      tagEditorTriggerRef={tagEditorTriggerRef}
       tagOptionsNotice={tagOptionsNotice}
       loading={frozen}
       submitPending={submitting && pendingRetry !== "publication"}
       composing={state.composing}
-      onTitleChange={(event) => controller.update({ title: event.target.value })}
-      onContentChange={(event) => controller.update({ content: event.target.value })}
+      titleError={titleError}
+      onTitleChange={(event) => {
+        const title = event.target.value;
+        if (codePointLength(title) > BLOG_TITLE_MAX_LENGTH) {
+          setTitleError(`标题最多 ${BLOG_TITLE_MAX_LENGTH} 个字符，已保留原有标题。`);
+          return;
+        }
+        setTitleError("");
+        controller.update({ title });
+      }}
+      onContentChange={(content) => controller.update({ content })}
       onTagChange={(tags) => controller.update({ tags })}
       onCompositionChange={(composing) => controller.setComposing(composing)}
       handleSubmit={() => startTransition(() => controller.submit())}
@@ -189,11 +218,7 @@ function EditorSessionInstance({
       dialogOpen={dialog !== null}
       status={
         <div className="flex min-w-0 flex-col gap-[var(--spacing-panel-gap-default)] p-0">
-          <p
-            role="status"
-            aria-atomic="true"
-            className={pendingMessage ? "sr-only" : undefined}
-          >
+          <p role="status" aria-atomic="true" className={pendingMessage ? "sr-only" : undefined}>
             {message}
           </p>
           {autosaving ? (
@@ -254,7 +279,10 @@ function EditorSessionInstance({
               <Button
                 loading={state.loadingLatest}
                 focusableWhenDisabled
-                onClick={() => setDialog("load")}
+                onClick={(event) => {
+                  dialogOpener.current = event.currentTarget;
+                  setDialog("load");
+                }}
               >
                 载入最新草稿
               </Button>
@@ -281,7 +309,13 @@ function EditorSessionInstance({
               >
                 重试保存并退出
               </Button>
-              <Button disabled={frozen || pendingRetry === "exit"} onClick={() => setDialog("exit")}>
+              <Button
+                disabled={frozen || pendingRetry === "exit"}
+                onClick={(event) => {
+                  dialogOpener.current = event.currentTarget;
+                  setDialog("exit");
+                }}
+              >
                 放弃未保存修改并退出
               </Button>
             </div>
@@ -293,7 +327,7 @@ function EditorSessionInstance({
                 查看已发布文章
               </a>
             ) : (
-              <a href="/blog/drafts" className={buttonVariants()}>
+              <a href={BLOG_DRAFTS_PATH} className={buttonVariants()}>
                 返回我的草稿
               </a>
             )
@@ -307,7 +341,13 @@ function EditorSessionInstance({
           if (!open) setDialog(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const opener = dialogOpener.current;
+            if (opener?.isConnected) opener.focus({ preventScroll: true });
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               {dialog === "load" ? "载入服务器最新草稿？" : "放弃未保存修改并退出？"}
@@ -327,15 +367,17 @@ function EditorSessionInstance({
                 if (chosen === "load")
                   startTransition(async () => {
                     if (await controller.loadLatest()) {
+                      setBodyResetKey((key) => key + 1);
                       setCopyMessage("");
                       setCopyFailed(false);
                       setExitFailed(false);
+                      setTitleError("");
                     }
                   });
                 else {
                   bypassUnload.current = true;
                   try {
-                    onNavigate("/blog/drafts");
+                    onNavigate(BLOG_DRAFTS_PATH);
                   } catch {
                     bypassUnload.current = false;
                     setNavigationMessage("暂时无法离开，请重试。");

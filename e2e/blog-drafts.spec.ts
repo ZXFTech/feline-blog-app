@@ -24,7 +24,7 @@ test("私有保存、跨页面恢复、冲突载入、提交与退出删除闭�
   const anonymous = await newDraftFixtureContext(browser, {});
   try {
     expect(await signInDraftFixture(second, "author")).toEqual(author);
-    await page.goto("/blog/new?extra=keep#editor");
+    await page.goto("/saas/blog/new?extra=keep#editor");
     await page.getByRole("button", { name: "全屏", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "文章编辑器" })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -35,6 +35,7 @@ test("私有保存、跨页面恢复、冲突载入、提交与退出删除闭�
     await page.evaluate((value) => {
       window.history.replaceState({ ...window.history.state, editorSentinel: value }, "");
     }, marker);
+    await page.getByRole("button", { name: "源码", exact: true }).click();
     await page.getByLabel("文章标题", { exact: true }).fill(marker);
     await page.getByLabel("Markdown 正文", { exact: true }).dispatchEvent("compositionstart");
     await page.getByLabel("Markdown 正文", { exact: true }).fill(content);
@@ -48,16 +49,20 @@ test("私有保存、跨页面恢复、冲突载入、提交与退出删除闭�
     await page.getByRole("button", { name: "确认标签", exact: true }).click();
     await page.getByLabel("标签名称").fill(`${marker}-蓝色`);
     await page.getByRole("button", { name: "选择标签颜色", exact: true }).click();
-    const blue = page.getByRole("button", { name: "选择 blue-500 颜色", exact: true });
+    const blue = page
+      .getByRole("dialog", { name: "标签颜色", exact: true })
+      .getByRole("button", { name: "选择 blue-500 颜色", exact: true });
     // Being in the DOM is insufficient: centered overflow used to clip this row.
-    expect(
-      await blue.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        return element.contains(
-          document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
-        );
-      })
-    ).toBe(true);
+    await expect
+      .poll(() =>
+        blue.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          return element.contains(
+            document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+          );
+        })
+      )
+      .toBe(true);
     await blue.click();
     await page.getByLabel("标签名称").click();
     await page.getByRole("button", { name: "确认标签", exact: true }).click();
@@ -88,9 +93,12 @@ test("私有保存、跨页面恢复、冲突载入、提交与退出删除闭�
     await page.getByRole("button", { name: "重试保存", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "草稿已保存" })).toBeVisible();
     await page.reload();
+    await page.getByRole("button", { name: "源码", exact: true }).click();
     await expect(page.getByLabel("Markdown 正文", { exact: true })).toHaveValue(content);
     const other = await second.newPage();
     await other.goto(`/blog/new?draft=${draftId}`);
+    await expect(other).toHaveURL(`/saas/blog/new?draft=${draftId}`);
+    await other.getByRole("button", { name: "源码", exact: true }).click();
     await expect(other.getByLabel("Markdown 正文", { exact: true })).toHaveValue(content);
     const latest = `${content}\n## 最新工作副本\n\n${marker}`;
     await page.getByLabel("Markdown 正文", { exact: true }).fill(latest);
@@ -128,17 +136,34 @@ test("私有保存、跨页面恢复、冲突载入、提交与退出删除闭�
     const publishedProbe = await anonymous.request.get("/api/blog?content=" + marker);
     expect(publishedProbe.ok()).toBe(true);
     expect(await publishedProbe.text()).toContain(marker);
-    await page.goto(`/blog/edit/${blogId}`);
+    await page.goto("/saas");
+    await expect(page).toHaveURL("/saas/blog");
+    await expect(page.getByRole("heading", { name: "博客管理", exact: true })).toBeVisible();
+    await page.getByRole("searchbox", { name: "标题", exact: true }).fill(marker);
+    await page.getByRole("button", { name: "查询", exact: true }).click();
+    await expect(page.getByRole("button", { name: "清空输入" })).not.toHaveCSS(
+      "box-shadow",
+      "none"
+    );
+    await expect(page.getByRole("link", { name: marker, exact: true })).toHaveAttribute(
+      "href",
+      `/blog/${blogId}`
+    );
+    await page.getByRole("link", { name: `编辑 ${marker}`, exact: true }).click();
+    await expect(page).toHaveURL(`/saas/blog/edit/${blogId}`);
+    await page.getByRole("button", { name: "源码", exact: true }).click();
     await expect(page.getByLabel("Markdown 正文", { exact: true })).toHaveValue(latest);
     const unpublished = `${latest}\n\n未公开修改 ${marker}`;
     await page.getByLabel("Markdown 正文", { exact: true }).fill(unpublished);
     // Explicit exit flushes the latest input without waiting for the debounce timer.
     await page.getByRole("link", { name: "退出编辑", exact: true }).click();
-    await expect(page).toHaveURL("/blog/drafts", { timeout: 30_000 });
-    const row = page.locator(`[data-draft-id="${draftId}"]`);
+    await expect(page).toHaveURL("/saas/blog/drafts", { timeout: 30_000 });
+    const draftTable = page.getByRole("table", { name: "待发布草稿" });
+    await expect(draftTable).toHaveAttribute("data-slot", "table");
+    const row = draftTable.locator(`[data-draft-id="${draftId}"]`);
     await expect(row.getByText(marker, { exact: true })).toBeVisible();
     expect((await db.blog.findUniqueOrThrow({ where: { id: blogId } })).content).toBe(latest);
-    await row.getByRole("button", { name: "删除草稿", exact: true }).click();
+    await row.getByRole("button", { name: `删除草稿：${marker}`, exact: true }).click();
     await expect(page.getByRole("alertdialog")).toContainText("已发布文章会继续保留");
     await page.getByRole("button", { name: "确认删除", exact: true }).click();
     await expect(row).toHaveCount(0);
@@ -172,9 +197,12 @@ test("会话失效保留本页内容，重新登录后显式重试才保存", as
   const marker = `session-e2e-${info.project.name}-${Date.now()}`;
   try {
     await page.goto("/blog");
+    await page.getByRole("link", { name: "博客管理", exact: true }).click();
+    await expect(page).toHaveURL("/saas/blog");
     await page.getByRole("link", { name: "我的草稿", exact: true }).click();
-    await expect(page).toHaveURL("/blog/drafts");
+    await expect(page).toHaveURL("/saas/blog/drafts");
     await page.getByRole("link", { name: "新建文章", exact: true }).click();
+    await page.getByRole("button", { name: "源码", exact: true }).click();
     const input = page.getByLabel("Markdown 正文", { exact: true });
     await page.getByLabel("文章标题", { exact: true }).fill(marker);
     await input.fill("已保存的正文");
@@ -232,8 +260,8 @@ test("原生离开提示保护保存中的正文，服务器确认后不再提�
   });
   let held = false;
   try {
-    await page.goto("/blog/new");
-    await page.route("**/blog/new**", async (route) => {
+    await page.goto("/saas/blog/new");
+    await page.route("**/saas/blog/new**", async (route) => {
       const request = route.request();
       if (held || request.method() !== "POST" || !request.headers()["next-action"]) {
         await route.continue();
@@ -244,6 +272,7 @@ test("原生离开提示保护保存中的正文，服务器确认后不再提�
       await heldResponse;
       await route.fulfill({ response });
     });
+    await page.getByRole("button", { name: "源码", exact: true }).click();
     await page.getByLabel("文章标题", { exact: true }).fill(marker);
     await page.getByLabel("Markdown 正文", { exact: true }).fill(raw);
     await expect(page.getByRole("status").filter({ hasText: "正在保存草稿…" })).toHaveClass(
@@ -267,6 +296,7 @@ test("原生离开提示保护保存中的正文，服务器确认后不再提�
       await next.accept();
     });
     await page.reload();
+    await page.getByRole("button", { name: "源码", exact: true }).click();
     await expect(page.getByLabel("Markdown 正文", { exact: true })).toHaveValue(raw);
     expect(unexpectedDialogs).toEqual([]);
   } finally {
@@ -282,12 +312,29 @@ test("匿名访问作者页面时不能取得私有编辑表单", async ({ brows
   const anonymous = await newDraftFixtureContext(browser, {});
   try {
     const page = await anonymous.newPage();
-    for (const route of ["/blog/new", "/blog/drafts", "/blog/edit/1"]) {
+    for (const route of [
+      "/saas",
+      "/saas/blog",
+      "/saas/blog/new",
+      "/saas/blog/new?draft=7e5fc4b8-01b1-49f7-ab75-3dd1b2f268ee",
+      "/saas/blog/drafts",
+      "/saas/blog/edit/1",
+    ]) {
       await page.goto(route, { waitUntil: "domcontentloaded" });
       await page.waitForURL(/\/login(?:\?|$)/, { waitUntil: "domcontentloaded" });
+      expect(new URL(page.url()).searchParams.get("returnTo")).toBe(route);
       await expect(page.getByLabel("文章标题", { exact: true })).toHaveCount(0);
       await expect(page.getByLabel("Markdown 正文", { exact: true })).toHaveCount(0);
+      await expect(
+        page.getByRole("textbox", { name: "Markdown 富文本编辑器", exact: true })
+      ).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "我的草稿", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "博客管理", exact: true })).toHaveCount(0);
+    }
+    for (const route of ["/blog/drafts", "/blog/edit/1"]) {
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await page.waitForURL(/\/login(?:\?|$)/, { waitUntil: "domcontentloaded" });
+      expect(new URL(page.url()).searchParams.get("returnTo")).toBe(`/saas${route}`);
     }
   } finally {
     await anonymous.close();
@@ -301,7 +348,7 @@ test("草稿仅对所属作者可见，普通读者不能打开作者页面", as
   const other = await newDraftFixtureContext(browser, {});
   const reader = await newDraftFixtureContext(browser, {});
   try {
-    await page.goto("/blog/new");
+    await page.goto("/saas/blog/new");
     await page.getByLabel("文章标题", { exact: true }).fill(title);
     await expect(page.getByRole("status").filter({ hasText: "草稿已保存" })).toBeVisible();
     const draftId = new URL(page.url()).searchParams.get("draft");
@@ -309,17 +356,30 @@ test("草稿仅对所属作者可见，普通读者不能打开作者页面", as
 
     expect(await signInDraftFixture(other, "other")).not.toEqual(author);
     const otherPage = await other.newPage();
-    await otherPage.goto("/blog/drafts");
+    await otherPage.goto("/saas/blog/drafts");
     await expect(otherPage.getByText(title, { exact: true })).toHaveCount(0);
-    await otherPage.goto(`/blog/new?draft=${draftId}`);
-    await expect(otherPage.getByRole("heading", { name: "暂时无法打开草稿" })).toBeVisible();
+    await otherPage.goto(`/saas/blog/new?draft=${draftId}`);
+    await expect(otherPage.getByRole("main").getByRole("alert")).toHaveText("找不到可访问的草稿。");
     await expect(otherPage.getByLabel("文章标题", { exact: true })).toHaveCount(0);
 
     await signInDraftFixture(reader, "reader");
     const readerPage = await reader.newPage();
-    for (const route of ["/blog/drafts", `/blog/new?draft=${draftId}`]) {
+    await readerPage.goto("/todo");
+    await expect(readerPage.getByRole("heading", { name: "待办", exact: true })).toBeAttached();
+    const navMenu = readerPage.getByRole("button", { name: "网站导航" });
+    if (await navMenu.isVisible()) {
+      await navMenu.click();
+      await expect(readerPage.getByRole("menuitem", { name: "TODO", exact: true })).toBeVisible();
+      await expect(readerPage.getByRole("menuitem", { name: "清单", exact: true })).toBeVisible();
+    } else {
+      await expect(readerPage.getByRole("link", { name: "TODO", exact: true })).toBeVisible();
+      await expect(readerPage.getByRole("link", { name: "清单", exact: true })).toBeVisible();
+    }
+    for (const route of ["/saas/blog", "/saas/blog/drafts", `/saas/blog/new?draft=${draftId}`]) {
       await readerPage.goto(route);
-      await expect(readerPage.getByRole("heading", { name: "没有文章编辑权限" })).toBeVisible();
+      await expect(readerPage.getByRole("main").getByRole("alert")).toHaveText(
+        "当前账号没有博客作者权限。"
+      );
       await expect(readerPage.getByText(title, { exact: true })).toHaveCount(0);
     }
   } finally {

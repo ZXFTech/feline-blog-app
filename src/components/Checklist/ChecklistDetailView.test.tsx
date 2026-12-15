@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   toggleChecklistItem: vi.fn(),
   addChecklistItem: vi.fn(),
   updateChecklistItemDetail: vi.fn(),
+  softDeleteChecklist: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -27,7 +28,7 @@ vi.mock("@/db/checklistAction", () => ({
   restoreChecklist: vi.fn(),
   restoreChecklistItem: vi.fn(),
   restoreChecklistItems: vi.fn(),
-  softDeleteChecklist: vi.fn(),
+  softDeleteChecklist: mocks.softDeleteChecklist,
   softDeleteChecklistItem: vi.fn(),
   softDeleteChecklistItems: vi.fn(),
   toggleChecklistItem: mocks.toggleChecklistItem,
@@ -61,15 +62,51 @@ describe("ChecklistDetailView", () => {
     vi.clearAllMocks();
   });
 
-  it("keeps only the checklist identity row inside the raised panel", () => {
+  it("keeps the checklist identity in a plain header above the actions", () => {
     render(<ChecklistDetailView initial={detail} />);
 
     const heading = screen.getByRole("heading", { name: "发布检查" });
-    const raisedPanel = heading.closest(".shadow-neu-raised");
-    expect(raisedPanel).not.toBeNull();
-    expect(raisedPanel).toHaveTextContent("发布检查");
-    expect(raisedPanel).not.toHaveTextContent("已确认 0 项，共 1 项");
-    expect(raisedPanel).not.toContainElement(screen.getByRole("link", { name: "返回清单列表" }));
+    const header = heading.closest("header");
+    expect(header).toBeVisible();
+    expect(heading.closest(".shadow-neu-raised")).toBeNull();
+    expect(header).not.toHaveTextContent("已确认 0 项，共 1 项");
+    expect(header).not.toContainElement(screen.getByRole("link", { name: "返回清单列表" }));
+  });
+
+  it("returns focus to the item details button after Escape", async () => {
+    const user = userEvent.setup();
+    render(<ChecklistDetailView initial={detail} />);
+
+    const trigger = screen.getByRole("button", { name: "查看清单项详情" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog")).toBeVisible();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("keeps a failed delete in its confirmation and allows retry", async () => {
+    const user = userEvent.setup();
+    mocks.softDeleteChecklist
+      .mockResolvedValueOnce({ status: "temporary_failure", message: "清单暂时无法删除" })
+      .mockResolvedValueOnce({
+        status: "success",
+        data: { revision: 2, undoVisibleUntil: detail.expiresAt, serverNow: detail.serverNow },
+      });
+    render(<ChecklistDetailView initial={detail} />);
+
+    await user.click(screen.getByRole("button", { name: "删除清单" }));
+    const dialog = screen.getByRole("alertdialog");
+    const confirm = within(dialog).getByRole("button", { name: "确认删除" });
+    await user.click(confirm);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("清单暂时无法删除");
+    expect(mocks.push).not.toHaveBeenCalled();
+
+    await user.click(confirm);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(mocks.push).toHaveBeenCalledWith("/checklists");
+    expect(mocks.softDeleteChecklist).toHaveBeenCalledTimes(2);
   });
 
   it("filters checklist items from the button group before the add action", async () => {

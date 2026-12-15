@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   favoriteDeleteMany: vi.fn(),
   favoriteCount: vi.fn(),
   blogUpdate: vi.fn(),
+  findFavorite: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/userAuth", () => ({
@@ -44,11 +45,18 @@ vi.mock("@/db/client", () => ({
       findFirst: mocks.findFirst,
     },
     blogLike: { findUnique: vi.fn() },
-    blogFavorite: { findUnique: vi.fn() },
+    blogFavorite: { findUnique: mocks.findFavorite },
   },
 }));
 
-import { favoriteBlog, getAdjacentBlogs, getBlogById, getBlogList, likeBlog } from "./blogAction";
+import {
+  favoriteBlog,
+  getAdjacentBlogs,
+  getBlogById,
+  getBlogList,
+  getMyBlogList,
+  likeBlog,
+} from "./blogAction";
 
 describe("public Blog data boundary", () => {
   beforeEach(() => {
@@ -59,7 +67,12 @@ describe("public Blog data boundary", () => {
     });
     mocks.transaction.mockImplementation(async (callback: (tx: unknown) => unknown) =>
       callback({
-        blog: { findFirst: mocks.findFirst, update: mocks.blogUpdate },
+        blog: {
+          findFirst: mocks.findFirst,
+          findMany: mocks.findMany,
+          count: mocks.count,
+          update: mocks.blogUpdate,
+        },
         blogLike: {
           upsert: mocks.likeUpsert,
           deleteMany: mocks.likeDeleteMany,
@@ -72,6 +85,66 @@ describe("public Blog data boundary", () => {
         },
       })
     );
+  });
+
+  it("clamps an out-of-range page to the last matching page", async () => {
+    mocks.findMany.mockResolvedValue([]);
+    mocks.count.mockResolvedValue(41);
+    await expect(getBlogList(99, 20, { orderBy: "asc" })).resolves.toMatchObject({
+      status: "success",
+      data: { pageBean: { pageNum: 3, pageSize: 20 }, total: 41 },
+    });
+    expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 20, skip: 40 }));
+  });
+
+  it.each(["unauthenticated", "forbidden"])(
+    "rejects %s management list requests before querying articles",
+    async (status) => {
+      const failure = { status, message: "没有权限" };
+      mocks.hasBlogRoles.mockResolvedValue(failure);
+
+      await expect(getMyBlogList(1)).resolves.toEqual(failure);
+      expect(mocks.transaction).not.toHaveBeenCalled();
+    }
+  );
+
+  it("counts and lists only the current author's non-deleted articles", async () => {
+    mocks.hasBlogRoles.mockResolvedValue({ status: "success", data: { id: "author-1" } });
+    const article = { id: 42, title: "文章", updatedAt: new Date() };
+    mocks.count.mockResolvedValue(23);
+    mocks.findMany.mockResolvedValue([article]);
+
+    await expect(getMyBlogList(3)).resolves.toEqual({
+      status: "success",
+      data: { rows: [article], page: 2, pageSize: 20, total: 23 },
+    });
+    const where = { authorId: "author-1", delete: false };
+    expect(mocks.count).toHaveBeenCalledWith({ where });
+    expect(mocks.findMany).toHaveBeenCalledWith({
+      where,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      select: { id: true, title: true, updatedAt: true },
+      skip: 20,
+      take: 20,
+    });
+  });
+
+  it("uses the same literal title filter for the author’s result count and page", async () => {
+    mocks.hasBlogRoles.mockResolvedValue({ status: "success", data: { id: "author-1" } });
+    mocks.count.mockResolvedValue(0);
+    mocks.findMany.mockResolvedValue([]);
+
+    await expect(getMyBlogList(3, "  100%_测试  ")).resolves.toMatchObject({
+      status: "success",
+      data: { rows: [], page: 1, total: 0 },
+    });
+    const where = {
+      authorId: "author-1",
+      delete: false,
+      title: { contains: "100\\%\\_测试", mode: "insensitive" },
+    };
+    expect(mocks.count).toHaveBeenCalledWith({ where });
+    expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: 0 }));
   });
 
   it("uses an explicit public author projection and matching list/count filters", async () => {
@@ -141,6 +214,21 @@ describe("public Blog data boundary", () => {
       await expect(getBlogById(7)).resolves.toMatchObject({ status: "success", data: { canEdit } });
     }
   );
+
+  it("keeps the public article and author capability when a personal interaction read fails", async () => {
+    mocks.resolveCurrentUser.mockResolvedValue({
+      status: "success",
+      data: { id: "author", role: "ROOT" },
+    });
+    const blog = { id: 7, author: { id: "author" }, tags: [] };
+    mocks.findFirst.mockResolvedValue(blog);
+    mocks.findFavorite.mockRejectedValueOnce(new Error("Database unavailable"));
+
+    await expect(getBlogById(7)).resolves.toMatchObject({
+      status: "success",
+      data: { blog, canEdit: true, interactionUnavailable: true },
+    });
+  });
 
   it("AC-12 uses stable tuple ordering and excludes deleted adjacent articles", async () => {
     const createdAt = new Date("2026-01-01T00:00:00.000Z");

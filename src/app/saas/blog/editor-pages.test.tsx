@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import EditPage from "@/app/blog/edit/[id]/page";
-import NewPage from "@/app/blog/new/page";
+import EditPage from "@/app/saas/blog/edit/[id]/page";
+import NewPage from "@/app/saas/blog/new/page";
 import { getBlogDraft, getBlogEditorData } from "@/db/blogDraftAction";
 import { hasBlogRoles } from "@/lib/auth/userAuth";
 
@@ -25,13 +25,14 @@ describe("private blog editor pages", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("redirects an anonymous visitor to sign in without reading the requested draft", async () => {
+    const draft = "218c66f0-82f5-4ed0-9f63-0c4bf919a8b3";
     vi.mocked(hasBlogRoles).mockResolvedValueOnce({
       status: "unauthenticated",
       message: "请登录",
     });
 
-    await expect(NewPage({ searchParams: Promise.resolve({ draft: "draft-id" }) })).rejects.toThrow(
-      "NEXT_REDIRECT:/login"
+    await expect(NewPage({ searchParams: Promise.resolve({ draft }) })).rejects.toThrow(
+      `NEXT_REDIRECT:/login?returnTo=%2Fsaas%2Fblog%2Fnew%3Fdraft%3D${draft}`
     );
     expect(getBlogDraft).not.toHaveBeenCalled();
   });
@@ -44,7 +45,7 @@ describe("private blog editor pages", () => {
 
     render(await NewPage({ searchParams: Promise.resolve({}) }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("读取失败");
+    expect(screen.getByRole("alert")).toHaveTextContent("暂时无法读取文章");
     expect(screen.queryByText("编辑器")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "重试" }));
     expect(refresh).toHaveBeenCalledOnce();
@@ -58,7 +59,20 @@ describe("private blog editor pages", () => {
 
     render(await EditPage({ params: Promise.resolve({ id: "1" }) }));
 
-    expect(screen.getByRole("heading", { name: "暂时无法打开草稿" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "编辑文章" })).toBeVisible();
     expect(screen.queryByText("private expected read failure")).not.toBeInTheDocument();
+  });
+
+  it("returns to management when the article cannot be opened", async () => {
+    vi.mocked(getBlogEditorData).mockResolvedValueOnce({ status: "not_found", message: "未找到" });
+
+    render(await EditPage({ params: Promise.resolve({ id: "1" }) }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("找不到可访问的文章");
+    expect(screen.getByRole("link", { name: "返回博客管理" })).toHaveAttribute(
+      "href",
+      "/saas/blog"
+    );
+    expect(screen.queryByRole("button", { name: "重试" })).not.toBeInTheDocument();
   });
 });

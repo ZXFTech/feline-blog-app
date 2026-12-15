@@ -353,4 +353,27 @@ describe("ChecklistForm", () => {
     expect(onCancel).toHaveBeenCalledOnce();
     expect(onSubmit).toHaveBeenCalledOnce();
   });
+
+  it("associates the server's deadline error with the existing date and time control", async () => {
+    const onSubmit = vi.fn().mockResolvedValue({
+      status: "invalid_input",
+      message: "请检查清单内容",
+      fields: { expiresAt: "截止时间必须晚于当前时间" },
+    });
+    render(
+      <ChecklistForm
+        mode="edit"
+        deadlineRequired
+        initialValues={{ ...editValues, expiresAt: { kind: "datetime", localDateTime: "2026-12-08T09:00" } }}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("截止时间必须晚于当前时间");
+    const deadline = screen.getByRole("button", { name: "选择截止日期时间" });
+    expect(deadline).toHaveAttribute("aria-invalid", "true");
+    expect(deadline).toHaveAccessibleDescription(/截止时间必须晚于当前时间/);
+  });
 });

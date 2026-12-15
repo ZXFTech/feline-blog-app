@@ -27,7 +27,13 @@ export function useChecklistListSearch() {
   return search;
 }
 
-export function ChecklistListResults({ children }: { children: ReactNode }) {
+export function ChecklistListResults({
+  children,
+  hasResults,
+}: {
+  children: ReactNode;
+  hasResults: boolean;
+}) {
   const { pending } = useChecklistListSearch();
 
   return (
@@ -37,10 +43,12 @@ export function ChecklistListResults({ children }: { children: ReactNode }) {
         {pending ? (
           <>
             <Skeleton className="pointer-events-none absolute -top-1 left-0 h-1 w-12" />
-            <p className="text-sm text-muted-foreground">以下为上一组条件的结果。</p>
+            {hasResults ? (
+              <p className="text-sm text-muted-foreground">以下为上一组条件的结果。</p>
+            ) : null}
           </>
         ) : null}
-        {children}
+        {!pending || hasResults ? children : null}
       </div>
     </>
   );

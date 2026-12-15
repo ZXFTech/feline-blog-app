@@ -1,9 +1,21 @@
 import { useState } from "react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BlogDraftsView } from "@/components/BlogList/BlogDraftsView";
 import type { DraftListPage } from "@/types/blog-draft";
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
 
 function fixture() {
   let complete!: () => void;
@@ -47,32 +59,33 @@ describe("draft deletion focus", () => {
     const user = userEvent.setup();
     const { complete } = fixture();
     await user.click(
-      within(screen.getByText("middle", { exact: true }).closest("li")!).getByRole("button", {
-        name: "删除草稿",
+      within(screen.getByText("middle", { exact: true }).closest("tr")!).getByRole("button", {
+        name: "删除草稿：middle",
       })
     );
     await user.click(screen.getByRole("button", { name: "确认删除" }));
     await act(async () => {
       complete();
     });
-    const next = within(screen.getByText("next", { exact: true }).closest("li")!).getByRole(
+    const next = within(screen.getByText("next", { exact: true }).closest("tr")!).getByRole(
       "link",
-      { name: "继续编辑" }
+      { name: "继续编辑：next" }
     );
+    expect(next).toHaveAttribute("href", "/saas/blog/new?draft=next");
     await waitFor(() => expect(next).toHaveFocus());
   });
   it("does not steal focus when the author moves to another control during deletion", async () => {
     const user = userEvent.setup();
     const { complete } = fixture();
     await user.click(
-      within(screen.getByText("middle", { exact: true }).closest("li")!).getByRole("button", {
-        name: "删除草稿",
+      within(screen.getByText("middle", { exact: true }).closest("tr")!).getByRole("button", {
+        name: "删除草稿：middle",
       })
     );
     await user.click(screen.getByRole("button", { name: "确认删除" }));
-    const first = within(screen.getByText("first", { exact: true }).closest("li")!).getByRole(
+    const first = within(screen.getByText("first", { exact: true }).closest("tr")!).getByRole(
       "link",
-      { name: "继续编辑" }
+      { name: "继续编辑：first" }
     );
     first.focus();
     await act(async () => {

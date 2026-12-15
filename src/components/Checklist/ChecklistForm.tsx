@@ -32,6 +32,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { THEME_COLOR_OPTIONS } from "@/lib/checklists/constants";
+import type { ActionFailure } from "@/lib/server/actionResult";
 import { cn } from "@/lib/utils";
 
 export { THEME_COLOR_OPTIONS } from "@/lib/checklists/constants";
@@ -63,7 +64,7 @@ export interface ChecklistFormValues {
 export interface ChecklistFormProps {
   mode: "create" | "edit";
   initialValues: ChecklistFormValues;
-  onSubmit: (values: ChecklistFormValues) => Promise<void> | void;
+  onSubmit: (values: ChecklistFormValues) => Promise<ActionFailure | void> | ActionFailure | void;
   onCancel: () => void;
   deadlineRequired?: boolean;
   requireItem?: boolean;
@@ -369,7 +370,25 @@ export function ChecklistForm({
     parent.clearErrors("root");
     setSubmitting(true);
     try {
-      await onSubmit(values);
+      const failure = await onSubmit(values);
+      if (!failure) return;
+      const fieldErrors = Object.entries(failure.fields ?? {});
+      let generalError = fieldErrors.length ? undefined : failure.message;
+      for (const [field, message] of fieldErrors) {
+        if (field === "name" || field === "themeColor") {
+          parent.setError(field, { type: "server", message });
+        } else if (field === "expiresAt") {
+          parent.setError("expiresAt.localDateTime", { type: "server", message });
+        } else {
+          const itemIndex = /^items\.(\d+)\.detail$/.exec(field)?.[1];
+          if (itemIndex !== undefined && Number(itemIndex) < values.items.length) {
+            parent.setError(`items.${Number(itemIndex)}.detail`, { type: "server", message });
+          } else {
+            generalError = message;
+          }
+        }
+      }
+      if (generalError) parent.setError("root", { type: "server", message: generalError });
     } catch (error) {
       parent.setError("root", {
         message: error instanceof Error ? error.message : "提交失败，请稍后重试",
@@ -416,6 +435,7 @@ export function ChecklistForm({
     if (editTarget === null) return;
     const current = fields[editTarget];
     update(editTarget, { ...current, detail });
+    parent.clearErrors(`items.${editTarget}.detail`);
     setEditTarget(null);
     requestAnimationFrame(() => editTriggerRefs.current.get(current.clientKey)?.focus());
   };
@@ -670,27 +690,33 @@ export function ChecklistForm({
             </p>
           ) : null}
           <ul className="checklist-item-grid" {...itemGrid}>
-            {fields.map((field, index) => (
-              <li
-                id={field.itemId ? `item-${field.itemId}` : undefined}
-                key={field.id}
-                className="min-h-0 min-w-0 scroll-mt-24"
-              >
-                <ChecklistItemCard
-                  item={{ id: field.clientKey, label: field.detail, done: false }}
-                  size="md"
-                  draftMode
-                  showActions
-                  loading={submitting}
-                  editButtonRef={(node) => {
-                    if (node) editTriggerRefs.current.set(field.clientKey, node);
-                    else editTriggerRefs.current.delete(field.clientKey);
-                  }}
-                  onEdit={() => openEditor(index)}
-                  onDelete={() => setRemoveTarget(index)}
-                />
-              </li>
-            ))}
+            {fields.map((field, index) => {
+              const itemError = parent.formState.errors.items?.[index]?.detail?.message;
+              const errorId = `${uid}-item-${field.id}-error`;
+              return (
+                <li
+                  id={field.itemId ? `item-${field.itemId}` : undefined}
+                  key={field.id}
+                  className="min-h-0 min-w-0 scroll-mt-24"
+                >
+                  <ChecklistItemCard
+                    item={{ id: field.clientKey, label: field.detail, done: false }}
+                    size="md"
+                    draftMode
+                    showActions
+                    loading={submitting}
+                    editButtonDescribedBy={itemError ? errorId : undefined}
+                    editButtonRef={(node) => {
+                      if (node) editTriggerRefs.current.set(field.clientKey, node);
+                      else editTriggerRefs.current.delete(field.clientKey);
+                    }}
+                    onEdit={() => openEditor(index)}
+                    onDelete={() => setRemoveTarget(index)}
+                  />
+                  <FieldError id={errorId} message={itemError} />
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>

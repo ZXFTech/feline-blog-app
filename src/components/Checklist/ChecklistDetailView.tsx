@@ -5,24 +5,14 @@ import { useRouter } from "next/navigation";
 import { useChecklistItemGrid } from "@/hooks/useChecklistItemGrid";
 import { ChecklistItemCard } from "@/components/Checklist/ChecklistItemCard";
 import { ChecklistItemDetailDialog } from "@/components/Checklist/ChecklistItemDetailDialog";
+import { ChecklistDeleteDialog } from "@/components/Checklist/ChecklistDeleteDialog";
 import { ChecklistItemEditDialog } from "@/components/Checklist/ChecklistItemEditDialog";
 import { ChecklistItemTrashDialog } from "@/components/Checklist/ChecklistItemTrashDialog";
 import { CountdownBadge, StatusIndicator } from "@/components/Checklist/ChecklistCard";
 import { toast } from "@/components/ProMessage";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
-import { NeuPanel } from "@/components/ui/neu-panel";
 import { StyledLink } from "@/components/ui/styled-link";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import {
   addChecklistItem,
   getChecklistDetail,
@@ -81,6 +71,10 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
   const lastToggleAt = useRef(new Map<string, number>());
   const serverDetail = useRef(initial);
   const editTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
+  const detailTrigger = useRef<HTMLButtonElement>(null);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
+  const detailTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
+  const deleteTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
   const toggleTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
   const filterTriggerRefs = useRef(new Map<ChecklistItemFilter, HTMLButtonElement>());
   const checklistId = useRef(initial.id);
@@ -124,9 +118,15 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
     if (latest.status === "success") {
       serverDetail.current = latest.data;
       setDetail(latest.data);
-      return true;
     }
-    return false;
+    return latest;
+  };
+
+  const returnDeleteFocus = () => {
+    const trigger = deleteTrigger.current;
+    deleteTrigger.current = null;
+    if (trigger?.isConnected) trigger.focus();
+    else if (!itemList.current?.contains(document.activeElement)) batchTrigger.current?.focus();
   };
 
   useEffect(() => {
@@ -257,20 +257,19 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
   };
 
   const removeList = async () => {
-    setDeleteList(false);
     let result: Awaited<ReturnType<typeof softDeleteChecklist>>;
     try {
       result = await softDeleteChecklist(detail.id, detail.revision);
     } catch {
-      const stillActive = await reconcileDetail();
-      if (!stillActive) {
+      const latest = await reconcileDetail();
+      if (latest.status === "not_found") {
         router.push("/checklists");
         router.refresh();
+        return;
       }
-      toast.error("删除结果未知，已重新读取清单状态");
-      return;
+      return "删除结果未知，请核对清单状态后重试。";
     }
-    if (result.status !== "success") return toast.error(result.message);
+    if (result.status !== "success") return result.message;
     toast.success("清单已移入回收站", {
       duration: undoToast(result.data.undoVisibleUntil, result.data.serverNow),
       action: {
@@ -292,24 +291,23 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
   };
 
   const removeItem = async () => {
-    if (!deleteItem) return;
+    if (!deleteItem?.revision) return "请重新选择要删除的项目。";
     const target = deleteItem;
     const targetIndex = detail.items.findIndex((item) => item.id === target.id);
-    setDeleteItem(null);
     let result: Awaited<ReturnType<typeof softDeleteChecklistItem>>;
     try {
       result = await softDeleteChecklistItem({
         checklistId: detail.id,
         itemId: target.id,
-        itemRevision: target.revision!,
+        itemRevision: deleteItem.revision,
         parentRevision: detail.revision,
       });
     } catch {
-      await reconcileDetail();
-      toast.error("删除结果未知，已重新读取清单，请核对后重试");
-      return;
+      const latest = await reconcileDetail();
+      if (latest.status === "success" && !latest.data.items.some((item) => item.id === target.id)) return;
+      return "删除结果未知，请核对清单后重试。";
     }
-    if (result.status !== "success") return toast.error(result.message);
+    if (result.status !== "success") return result.message;
     setDetail((current) => {
       const next = {
         ...current,
@@ -356,9 +354,8 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
   };
 
   const removeSelectedItems = async () => {
-    setBatchDeleteOpen(false);
     const targets = filteredCards.filter((item) => selected.has(item.id));
-    if (!targets.length) return;
+    if (!targets.length) return "请重新选择要删除的项目。";
     let result: Awaited<ReturnType<typeof softDeleteChecklistItems>>;
     try {
       result = await softDeleteChecklistItems({
@@ -367,11 +364,11 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
         items: targets.map((item) => ({ itemId: item.id, itemRevision: item.revision! })),
       });
     } catch {
-      await reconcileDetail();
-      toast.error("删除结果未知，已重新读取清单，请核对后重试");
-      return;
+      const latest = await reconcileDetail();
+      if (latest.status === "success" && targets.every((target) => !latest.data.items.some((item) => item.id === target.id))) return;
+      return "删除结果未知，请核对清单后重试。";
     }
-    if (result.status !== "success") return toast.error(result.message);
+    if (result.status !== "success") return result.message;
     const removed = new Set(result.data.items.map((item) => item.itemId));
     const nextDetail = {
       ...detail,
@@ -474,19 +471,17 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-4">
-      <NeuPanel density="comfortable" className="shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <StatusIndicator done={done} total={detail.items.length} size={16} />
-            <h1 className="text-2xl font-bold leading-none text-balance">{detail.name}</h1>
-          </div>
-          <CountdownBadge
-            expiresAt={new Date(detail.expiresAt).getTime()}
-            textClass="text-sm"
-            serverNow={new Date(detail.serverNow).getTime()}
-          />
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 p-[var(--spacing-panel-inset-comfortable)]">
+        <div className="flex items-center gap-3">
+          <StatusIndicator done={done} total={detail.items.length} size={16} />
+          <h1 className="text-2xl font-bold leading-none text-balance">{detail.name}</h1>
         </div>
-      </NeuPanel>
+        <CountdownBadge
+          expiresAt={new Date(detail.expiresAt).getTime()}
+          textClass="text-sm"
+          serverNow={new Date(detail.serverNow).getTime()}
+        />
+      </header>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           已确认 {done} 项，共 {detail.items.length} 项
@@ -495,7 +490,10 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
           <StyledLink href="/checklists">返回清单列表</StyledLink>
           <Button onClick={() => setTrashOpen(true)}>已删除项目</Button>
           <StyledLink href={`/checklists/${detail.id}/edit`}>编辑清单</StyledLink>
-          <Button variant="danger" onClick={() => setDeleteList(true)}>
+          <Button variant="danger" onClick={(event) => {
+            deleteTrigger.current = event.currentTarget;
+            setDeleteList(true);
+          }}>
             删除清单
           </Button>
         </div>
@@ -510,7 +508,10 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
           </h2>
           <div className="flex flex-wrap justify-end gap-2">
             {batchMode && selected.size ? (
-              <Button variant="danger" onClick={() => setBatchDeleteOpen(true)}>
+              <Button variant="danger" onClick={(event) => {
+                deleteTrigger.current = event.currentTarget;
+                setBatchDeleteOpen(true);
+              }}>
                 删除 {selected.size} 项
               </Button>
             ) : null}
@@ -577,9 +578,23 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
                 item={item}
                 size="md"
                 onToggle={toggle}
-                onOpenDetail={setDetailItem}
+                detailButtonRef={(node) => {
+                  if (node) detailTriggerRefs.current.set(item.id, node);
+                  else detailTriggerRefs.current.delete(item.id);
+                }}
+                onOpenDetail={(target) => {
+                  detailTrigger.current = detailTriggerRefs.current.get(target.id) ?? null;
+                  setDetailItem(target);
+                }}
                 onEdit={setEditItem}
-                onDelete={setDeleteItem}
+                deleteButtonRef={(node) => {
+                  if (node) deleteTriggerRefs.current.set(item.id, node);
+                  else deleteTriggerRefs.current.delete(item.id);
+                }}
+                onDelete={(target) => {
+                  deleteTrigger.current = deleteTriggerRefs.current.get(target.id) ?? null;
+                  setDeleteItem(target);
+                }}
                 editButtonRef={(node) => {
                   if (node) editTriggerRefs.current.set(item.id, node);
                   else editTriggerRefs.current.delete(item.id);
@@ -618,6 +633,11 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
           open
           item={detailItem}
           onOpenChange={(open) => !open && setDetailItem(null)}
+          returnFocus={() => {
+            const trigger = detailTrigger.current;
+            detailTrigger.current = null;
+            return trigger?.isConnected ? trigger : filterTriggerRefs.current.get(itemFilter) ?? null;
+          }}
         />
       ) : null}
       {editItem ? (
@@ -640,52 +660,34 @@ export function ChecklistDetailView({ initial }: { initial: ChecklistDetail }) {
           router.refresh();
         }}
       />
-      <AlertDialog open={deleteList} onOpenChange={setDeleteList}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除这份清单？</AlertDialogTitle>
-            <AlertDialogDescription>清单会进入回收站，并保留三十天。</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction variant="danger" onClick={removeList}>
-              确认删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={Boolean(deleteItem)} onOpenChange={(open) => !open && setDeleteItem(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除这个项目？</AlertDialogTitle>
-            <AlertDialogDescription>
-              项目会进入这份清单的回收站。清单必须至少保留一个有效项目。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction variant="danger" onClick={removeItem}>
-              确认删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={batchDeleteOpen} onOpenChange={setBatchDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除选中的项目？</AlertDialogTitle>
-            <AlertDialogDescription>
-              将 {selected.size} 个项目移入回收站。清单必须至少保留一个有效项目。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction variant="danger" onClick={removeSelectedItems}>
-              确认批量删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ChecklistDeleteDialog
+        open={deleteList}
+        title="删除这份清单？"
+        onClose={() => setDeleteList(false)}
+        onConfirm={removeList}
+        returnFocus={returnDeleteFocus}
+      >
+        清单会进入回收站，并保留三十天。
+      </ChecklistDeleteDialog>
+      <ChecklistDeleteDialog
+        open={Boolean(deleteItem)}
+        title="删除这个项目？"
+        onClose={() => setDeleteItem(null)}
+        onConfirm={removeItem}
+        returnFocus={returnDeleteFocus}
+      >
+        项目会进入这份清单的回收站。清单必须至少保留一个有效项目。
+      </ChecklistDeleteDialog>
+      <ChecklistDeleteDialog
+        open={batchDeleteOpen}
+        title="删除选中的项目？"
+        confirmLabel="确认批量删除"
+        onClose={() => setBatchDeleteOpen(false)}
+        onConfirm={removeSelectedItems}
+        returnFocus={returnDeleteFocus}
+      >
+        将 {selected.size} 个项目移入回收站。清单必须至少保留一个有效项目。
+      </ChecklistDeleteDialog>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { hasBlogRoles } from "@/lib/auth/userAuth";
 import { actionResult, type ActionResult } from "@/lib/server/actionResult";
 import { classifyDataError, safeErrorContext } from "@/lib/server/error";
 import { parsePositiveInt } from "@/lib/server/validation";
+import { BLOG_DRAFTS_PATH, BLOG_MANAGEMENT_PATH } from "@/lib/blog/management-paths";
 import {
   isDraftId,
   parseDraftSave,
@@ -319,7 +320,8 @@ export async function publishBlogDraft(input: unknown): Promise<ActionResult<Pub
     try {
       revalidatePath("/blog");
       revalidatePath(`/blog/${result.data.blogId}`);
-      revalidatePath("/blog/drafts");
+      revalidatePath(BLOG_DRAFTS_PATH);
+      revalidatePath(BLOG_MANAGEMENT_PATH);
     } catch (error) {
       logger.error(
         safeErrorContext("publishBlogDraft.revalidate", error, { resourceId: result.data.blogId })

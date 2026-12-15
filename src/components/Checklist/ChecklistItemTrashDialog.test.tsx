@@ -23,9 +23,10 @@ it("uses static rows on first read and preserves loaded rows while paginating", 
   };
   let finish: (data: ChecklistItemTrashResult) => void = () => {};
   actions.getChecklistItemTrash.mockImplementation(
-    () => new Promise((resolve) => {
-      finish = (data) => resolve({ status: "success", data });
-    })
+    () =>
+      new Promise((resolve) => {
+        finish = (data) => resolve({ status: "success", data });
+      })
   );
   render(
     <ChecklistItemTrashDialog
@@ -38,7 +39,9 @@ it("uses static rows on first read and preserves loaded rows while paginating", 
 
   expect(screen.getByRole("status")).toHaveClass("sr-only");
   expect(screen.getByRole("dialog").querySelector('[data-slot="skeleton"]')).toBeVisible();
-  await act(async () => finish({ items: [deletedItem], nextCursor: "two", serverNow: deletedItem.deletedAt }));
+  await act(async () =>
+    finish({ items: [deletedItem], nextCursor: "two", serverNow: deletedItem.deletedAt })
+  );
 
   const loadMore = screen.getByRole("button", { name: "加载更多" });
   fireEvent.click(loadMore);
@@ -47,11 +50,13 @@ it("uses static rows on first read and preserves loaded rows while paginating", 
   expect(loadMore).toBeDisabled();
   expect(loadMore).toHaveAttribute("aria-busy", "true");
 
-  await act(async () => finish({
-    items: [{ ...deletedItem, id: "item-2", detail: "下一页记录" }],
-    nextCursor: null,
-    serverNow: deletedItem.deletedAt,
-  }));
+  await act(async () =>
+    finish({
+      items: [{ ...deletedItem, id: "item-2", detail: "下一页记录" }],
+      nextCursor: null,
+      serverNow: deletedItem.deletedAt,
+    })
+  );
   expect(screen.getByText("下一页记录")).toBeVisible();
 });
 

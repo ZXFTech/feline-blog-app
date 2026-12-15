@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { toast } from "@/components/ProMessage";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { NeuPanel } from "@/components/ui/neu-panel";
 import { getChecklistTrash, restoreChecklist } from "@/db/checklistAction";
 import type { ChecklistTrashItem, ChecklistTrashResult } from "@/types/checklist";
 
@@ -100,13 +99,13 @@ export function ChecklistTrashView({
   };
   if (!items.length && !cursor) {
     return (
-      <NeuPanel density="comfortable">
+      <section className="flex flex-col gap-[var(--spacing-panel-gap-comfortable)] p-[var(--spacing-panel-inset-comfortable)]">
         {restoreNotice ? <p role="status">{restoreNotice}</p> : null}
         <h2 className="text-lg font-semibold">{query ? "没有符合条件的清单" : "回收站为空"}</h2>
         {query ? null : (
           <p className="text-sm text-muted-foreground">删除的清单会在这里保留三十天。</p>
         )}
-      </NeuPanel>
+      </section>
     );
   }
   return (
@@ -114,36 +113,37 @@ export function ChecklistTrashView({
       {restoreNotice ? <p role="status">{restoreNotice}</p> : null}
       <ul className="flex flex-col gap-3">
         {items.map((item) => (
-          <li key={item.id}>
-            <NeuPanel layout="row" density="compact" className="items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="truncate font-semibold" title={item.name}>
-                  {item.name}
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  可恢复至 {new Date(item.recoverableUntil).toLocaleString()}
-                </p>
-                {restoreError?.id === item.id ? (
-                  <div className="flex flex-col items-start gap-2">
-                    <p role="alert" className="text-sm text-destructive">
-                      {restoreError.message}
-                    </p>
-                    {restoreError.refresh ? (
-                      <a href={refreshHref} className={buttonVariants({ size: "sm" })}>
-                        刷新回收站
-                      </a>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-              <Button
-                onClick={() => restore(item)}
-                disabled={loading || restoring !== null}
-                loading={restoring === item.id}
-              >
-                恢复
-              </Button>
-            </NeuPanel>
+          <li
+            key={item.id}
+            className="flex items-center justify-between gap-3 p-[var(--spacing-panel-inset-compact)]"
+          >
+            <div className="min-w-0">
+              <h2 className="truncate font-semibold" title={item.name}>
+                {item.name}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                可恢复至 {new Date(item.recoverableUntil).toLocaleString()}
+              </p>
+              {restoreError?.id === item.id ? (
+                <div className="flex flex-col items-start gap-2">
+                  <p role="alert" className="text-sm text-destructive">
+                    {restoreError.message}
+                  </p>
+                  {restoreError.refresh ? (
+                    <a href={refreshHref} className={buttonVariants({ size: "sm" })}>
+                      刷新回收站
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            <Button
+              onClick={() => restore(item)}
+              disabled={loading || restoring !== null}
+              loading={restoring === item.id}
+            >
+              恢复
+            </Button>
           </li>
         ))}
       </ul>

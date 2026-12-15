@@ -40,6 +40,30 @@ describe("ChecklistCard", () => {
     expect(onOpenDetail).toHaveBeenLastCalledWith(checklist);
   });
 
+  it("selects a whole card by keyboard and opens details independently in batch mode", async () => {
+    const onOpenDetail = vi.fn();
+    const onToggle = vi.fn();
+    render(
+      <ChecklistCard
+        checklist={checklist}
+        onOpenDetail={onOpenDetail}
+        batchSelection={{ selected: false, disabled: false, onToggle }}
+      />
+    );
+
+    const card = screen.getByRole("button", { name: "选择清单：发布检查", pressed: false });
+    card.focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard(" ");
+    expect(onToggle).toHaveBeenCalledTimes(2);
+    expect(card).toHaveClass("focus-visible:opacity-100");
+    expect(onOpenDetail).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "查看清单详情：发布检查" }));
+    expect(onOpenDetail).toHaveBeenCalledWith(checklist);
+    expect(onToggle).toHaveBeenCalledTimes(2);
+  });
+
   it("covers: AC-8 keeps edit and delete actions isolated from detail", async () => {
     const onOpenDetail = vi.fn();
     const onEdit = vi.fn();

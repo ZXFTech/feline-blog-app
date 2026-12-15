@@ -114,7 +114,10 @@ describe("ChecklistItemCard", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("更新中");
     expect(screen.getByRole("status")).toHaveClass("sr-only");
-    expect(screen.getByRole("button", { name: "切换清单项状态：回归测试" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "切换清单项状态：回归测试" })).toHaveAttribute(
+      "aria-busy",
+      "true"
+    );
     expect(screen.getByRole("button", { name: "切换清单项状态：回归测试" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "查看清单项详情" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "删除清单项" })).toBeDisabled();

@@ -70,13 +70,13 @@ code in `src/app/blog/`, `src/components/Blog/`, `src/components/BlogList/`
 
 ### 4. 作者发布文章 · existing
 
-你可以使用 Markdown 编辑器创建和编辑文章，并为文章维护标签。
-**Done when:** 有权限的作者可以创建文章、编辑现有文章、保存标签，并在公开详情页看到结果。
-code in `src/app/blog/new/`, `src/app/blog/edit/`, `src/components/MarkdownEditor/`, `src/db/blogAction.ts`
+登录的作者可以通过 `/saas/blog` 查看本人已发布文章、管理草稿、创建和编辑文章，并为文章维护标签。
+**Done when:** 有权限的作者可以从管理列表创建文章、编辑本人文章、保存标签，并在公开详情页看到结果。
+code in `src/app/saas/`, `src/components/MarkdownEditor/`, `src/db/blogAction.ts`
 
 ### 5. 待办管理 · existing
 
-你可以创建、编辑、完成和软删除带标签的待办，并按状态和内容查看列表。
+登录用户可以创建、编辑、完成和软删除自己的带标签待办，并按状态和内容查看列表。
 **Done when:** 你可以维护待办及标签，列表只显示有效记录，并正确反映完成状态和筛选条件。
 code in `src/app/todo/`, `src/components/Todo/`, `src/db/todoAction.ts`
 

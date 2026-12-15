@@ -141,7 +141,8 @@ export function ChecklistFormScreen({ detail, createRequestId }: ChecklistFormSc
         await verifySave(input);
         return;
       }
-      if (!result || result.status !== "success") throw new Error(result?.message ?? "更新失败");
+      if (!result) throw new Error("暂时无法更新清单");
+      if (result.status !== "success") return result;
       if (result.data.deletedItems.length) {
         const deletion = result.data;
         toast.success(`已删除 ${deletion.deletedItems.length} 个项目`, {
@@ -183,7 +184,7 @@ export function ChecklistFormScreen({ detail, createRequestId }: ChecklistFormSc
     } catch {
       result = await createChecklist({ ...common, createRequestId });
     }
-    if (result.status !== "success") throw new Error(result.message);
+    if (result.status !== "success") return result;
     toast.success("清单已创建");
     router.replace(`/checklists/${result.data.id}`);
     router.refresh();

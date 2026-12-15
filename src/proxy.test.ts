@@ -41,12 +41,32 @@ it("returns a direct service document with HTTP 503 for public business pages", 
   const response = await proxy(new NextRequest("https://blog.example.test/blog/1"));
   expect(response.status).toBe(503);
   expect(response.headers.get("x-middleware-rewrite")).toBeNull();
-  expect(await response.text()).toContain("业务维护中");
+  const document = await response.text();
+  expect(document).toContain("业务维护中");
+  expect(document).toContain('href="/login"');
+  expect(document).not.toContain('href="/profile"');
   expect(diagnostic).toHaveBeenCalledWith(
     expect.stringContaining('"event":"feline_business_gate"')
   );
   expect(JSON.stringify(diagnostic.mock.calls)).not.toContain("private driver message");
   diagnostic.mockRestore();
+});
+it("uses the resolved session to offer account recovery during maintenance", async () => {
+  ready.mockRejectedValue(Error("INITIALIZATION_PENDING"));
+  principal.mockResolvedValue({ status: "authenticated" });
+  const response = await proxy(new NextRequest("https://blog.example.test/blog/1"));
+  expect(response.status).toBe(503);
+  expect(await response.text()).toContain('href="/profile"');
+  expect(principal).toHaveBeenCalledOnce();
+});
+it("hides the maintenance account entry if identity cannot be verified", async () => {
+  ready.mockRejectedValue(Error("INITIALIZATION_PENDING"));
+  principal.mockRejectedValue(Error("AUTH_UNAVAILABLE"));
+  const response = await proxy(new NextRequest("https://blog.example.test/blog/1"));
+  expect(response.status).toBe(503);
+  const document = await response.text();
+  expect(document).toContain('href="/login"');
+  expect(document).not.toContain('href="/profile"');
 });
 it("preserves an allowed original target when an unmapped user returns during initialization", async () => {
   ready.mockRejectedValue(Error("INITIALIZATION_PENDING"));
@@ -78,4 +98,16 @@ it("removes spoofed identity headers and binds the actual pathname", async () =>
   );
   expect(response.headers.get("x-middleware-request-x-feline-pathname")).toBe("/blog");
   expect(response.headers.get("x-middleware-request-x-user-role")).toBeNull();
+});
+
+it("forwards the actual SaaS query and marks its routes private", async () => {
+  const response = await proxy(
+    new NextRequest("https://blog.example.test/saas/blog/drafts?page=2", {
+      headers: { "x-feline-saas-search": "?page=3" },
+    })
+  );
+  expect(ready).toHaveBeenCalledOnce();
+  expect(response.headers.get("x-middleware-request-x-feline-saas-search")).toBe("?page=2");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
 });

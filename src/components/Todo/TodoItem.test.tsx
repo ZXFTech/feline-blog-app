@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import TodoItem from "./TodoItem";
 
@@ -35,10 +35,13 @@ describe("TodoItem", () => {
     expect(deleteButton).toHaveClass("m-1!", "h-auto!", "shadow-neu-raised");
   });
 
-  it("preserves complete, edit, and delete interactions", () => {
+  it("deletes only after confirmation and keeps the dialog open when a request fails", async () => {
     const onTodoClick = vi.fn();
     const onTodoUpdate = vi.fn();
-    const onTodoDelete = vi.fn();
+    const onTodoDelete = vi
+      .fn()
+      .mockResolvedValueOnce({ status: "temporary_failure", message: "暂时无法删除待办" })
+      .mockResolvedValueOnce({ status: "success", data: { todoId: 7 } });
 
     render(
       <TodoItem
@@ -55,25 +58,38 @@ describe("TodoItem", () => {
 
     expect(onTodoClick).toHaveBeenCalledWith(todo);
     expect(onTodoUpdate).toHaveBeenCalledWith(todo);
+    expect(onTodoDelete).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog", { name: "删除待办？" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "删除" }));
     expect(onTodoDelete).toHaveBeenCalledWith(7);
+    expect(await screen.findByRole("alert")).toHaveTextContent("暂时无法删除待办");
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "删除" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 
-  it("blocks deletion while the row's delete action is unavailable", () => {
+  it("blocks an open delete confirmation while the row's delete action is unavailable", () => {
     const onTodoDelete = vi.fn();
     const { rerender } = render(<TodoItem todo={todo} onTodoDelete={onTodoDelete} />);
     const deleteButton = screen.getByRole("button", { name: "删除待办：整理 Todo 列表" });
 
+    fireEvent.click(deleteButton);
+    const confirmButton = screen.getByRole("button", { name: "删除" });
+
     rerender(<TodoItem todo={todo} />);
 
     expect(deleteButton).toBeDisabled();
-    fireEvent.click(deleteButton);
+    expect(confirmButton).toBeDisabled();
+    fireEvent.click(confirmButton);
     expect(onTodoDelete).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "取消" })).toBeEnabled();
 
     rerender(<TodoItem todo={todo} onTodoDelete={onTodoDelete} />);
 
     expect(deleteButton).toBeEnabled();
-    fireEvent.click(deleteButton);
-    expect(onTodoDelete).toHaveBeenCalledWith(7);
+    expect(confirmButton).toBeEnabled();
   });
 
   it("keeps the action name and prevents repeated completion while saving", async () => {

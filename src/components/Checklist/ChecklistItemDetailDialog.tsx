@@ -16,16 +16,22 @@ export interface ChecklistItemDetailDialogProps {
   open: boolean;
   item: ChecklistItem;
   onOpenChange: (open: boolean) => void;
+  returnFocus?: () => HTMLElement | null;
 }
 
 export function ChecklistItemDetailDialog({
   open,
   item,
   onOpenChange,
+  returnFocus,
 }: ChecklistItemDetailDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent variant="display" className="max-w-md">
+      <DialogContent
+        variant="display"
+        className="max-w-md"
+        finalFocus={returnFocus}
+      >
         <div className="flex items-start justify-between gap-4">
           <DialogTitle className="text-lg font-semibold">{item.label}</DialogTitle>
           <Button size="icon" render={<DialogClose aria-label="关闭" />}>

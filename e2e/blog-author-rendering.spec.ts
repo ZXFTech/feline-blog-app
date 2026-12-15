@@ -68,8 +68,8 @@ test("作者预览、提交、公开服务端正文与编辑重读保持一致",
     viewport: page.viewportSize() ?? undefined,
   });
   try {
-    await page.goto("/blog/new");
-    await expect(page).toHaveURL(/\/blog\/new$/);
+    await page.goto("/saas/blog/new");
+    await expect(page).toHaveURL("/saas/blog/new");
     // SSR inputs may become visible before the editor has hydrated in WebKit.
     // Confirm an actual editor interaction before entering author data.
     await page.getByRole("button", { name: /预览/, exact: false }).click();
@@ -127,7 +127,7 @@ test("作者预览、提交、公开服务端正文与编辑重读保持一致",
     expect(pageErrors).toEqual([]);
     await publicPage.screenshot({ path: testInfo.outputPath("public-article.png") });
 
-    await page.goto(`/blog/edit/${blogId}`);
+    await page.goto(`/saas/blog/edit/${blogId}`);
     await expect(input).toHaveValue(actualInput);
     await input.fill(`${actualInput}\n\n## 编辑后重读\n\n已更新的安全测试内容。`);
     const updatedInput = await input.inputValue();

@@ -18,7 +18,9 @@ export function ChecklistFormLoading({ edit = false }: { edit?: boolean }) {
             <Skeleton className="h-11 shrink-0" />
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Skeleton className="h-4 w-16" />
-              {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="size-8" />)}
+              {Array.from({ length: 6 }, (_, index) => (
+                <Skeleton key={index} className="size-8" />
+              ))}
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Skeleton className="h-4 w-16" />

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { NeuPanel } from "@/components/ui/neu-panel";
+import { cn } from "@/lib/utils";
 
 interface BlogStatusPanelProps {
   title: string;
@@ -7,6 +8,7 @@ interface BlogStatusPanelProps {
   children?: ReactNode;
   busy?: boolean;
   failure?: boolean;
+  plain?: boolean;
 }
 
 export function BlogStatusPanel({
@@ -15,12 +17,21 @@ export function BlogStatusPanel({
   children,
   busy = false,
   failure = false,
+  plain = false,
 }: BlogStatusPanelProps) {
+  const Wrapper = plain ? "main" : NeuPanel;
+
   return (
-    <NeuPanel aria-busy={busy} className="min-w-0 [overflow-wrap:anywhere]">
+    <Wrapper
+      aria-busy={busy}
+      className={cn(
+        "min-w-0 [overflow-wrap:anywhere]",
+        plain && "flex flex-col gap-[var(--spacing-panel-gap-default)] p-[var(--spacing-panel-inset-default)]"
+      )}
+    >
       <h1 className="text-xl font-semibold">{title}</h1>
       <p role={failure ? "alert" : busy ? "status" : undefined}>{description}</p>
       {children}
-    </NeuPanel>
+    </Wrapper>
   );
 }

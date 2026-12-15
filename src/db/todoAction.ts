@@ -43,18 +43,19 @@ export async function getTodoList(searchParams?: TodoSearchParams) {
   if (orderBy !== undefined && orderBy !== "asc" && orderBy !== "desc") {
     return actionResult.failure("invalid_input", "排序参数无效");
   }
+  const userId = auth.data.id;
   const listWhere: Prisma.TodoWhereInput = {
-    userId: auth.data.id,
+    userId,
     delete: false,
     ...(finished === null || finished === undefined ? {} : { finished }),
     ...(content?.trim() ? { content: { contains: content.trim(), mode: "insensitive" } } : {}),
   };
-  const totalWhere = { userId: auth.data.id, delete: false } as const;
+  const totalWhere = { userId, delete: false } as const;
   try {
     const [todos, total, finishedTodos] = await db.$transaction([
       db.todo.findMany({
         where: listWhere,
-        include: { tags: { include: { tag: true } } },
+        include: { tags: { where: { tag: { userId } }, include: { tag: true } } },
         orderBy: { createAt: orderBy ?? "desc" },
       }),
       db.todo.count({ where: totalWhere }),
@@ -124,11 +125,10 @@ export async function updateTodo(input: unknown) {
   ) {
     return actionResult.failure("invalid_input", "待办内容无效");
   }
+  const where = { id, userId: auth.data.id, delete: false } as const;
   try {
     const result = await db.$transaction(async (tx) => {
-      const existing = await tx.todo.findFirst({
-        where: { id, userId: auth.data.id, delete: false },
-      });
+      const existing = await tx.todo.findFirst({ where });
       if (!existing) return null;
       const data: Prisma.TodoUpdateInput = {};
       if (content !== undefined) data.content = content;
@@ -143,7 +143,7 @@ export async function updateTodo(input: unknown) {
           })),
         };
       }
-      return tx.todo.update({ where: { id }, data });
+      return tx.todo.update({ where, data });
     });
     return result
       ? actionResult.success({ id: result.id })
@@ -182,10 +182,13 @@ export async function getTodoById(todoId: unknown) {
   if (auth.status !== "success") return auth;
   const id = parsePositiveInt(todoId);
   if (!id) return actionResult.failure("invalid_input", "待办 ID 无效");
+  const userId = auth.data.id;
   try {
     const todo = await db.todo.findFirst({
-      where: { id, userId: auth.data.id, delete: false },
-      include: { tags: { select: { tag: { select: { content: true } } } } },
+      where: { id, userId, delete: false },
+      include: {
+        tags: { where: { tag: { userId } }, select: { tag: { select: { content: true } } } },
+      },
     });
     return todo
       ? actionResult.success({ ...todo, tags: todo.tags.map((item) => item.tag) })
@@ -205,15 +208,16 @@ export async function getTodoByTags(tags: unknown, startDate: unknown, endDate: 
   const end = endDate instanceof Date ? endDate : new Date(String(endDate));
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end)
     return actionResult.failure("invalid_input", "日期范围无效");
+  const userId = auth.data.id;
   try {
     const todos = await db.todo.findMany({
       where: {
-        userId: auth.data.id,
-        tags: { some: { tag: { content: { in: tags } } } },
+        userId,
+        tags: { some: { tag: { userId, content: { in: tags } } } },
         createAt: { gte: start, lte: end },
         delete: false,
       },
-      include: { tags: { include: { tag: true } } },
+      include: { tags: { where: { tag: { userId } }, include: { tag: true } } },
     });
     return actionResult.success(todos);
   } catch (error) {

@@ -13,7 +13,8 @@ test("安全 Album 编辑器覆盖四主题、窄屏、断点和全屏焦点", a
   });
   await page.goto("/album?component=blog-editor");
   const frame = page.locator(".blog-editor-frame").first();
-  await expect(frame).toBeVisible();
+  await expect(frame).toBeVisible({ timeout: 30_000 });
+  await frame.getByRole("button", { name: "源码", exact: true }).click();
   const input = frame.getByLabel("Markdown 正文", { exact: true });
   const original = `${await input.inputValue()}\n\n${Array.from({ length: 80 }, (_, i) => `## 章节 ${i}\n\n足够长的本地内容，用来保留独立滚动位置。`).join("\n\n")}`;
   await input.fill(original);
@@ -75,7 +76,9 @@ test("安全 Album 编辑器覆盖四主题、窄屏、断点和全屏焦点", a
         await frame.getByRole("button", { name: "编辑标签", exact: true }).click();
         await frame.getByLabel("标签名称", { exact: true }).fill("键盘标签");
         await frame.getByRole("button", { name: "选择标签颜色", exact: true }).click();
-        const swatch = page.getByRole("button", { name: /^选择 .+ 颜色$/ }).first();
+        const swatch = page
+          .getByRole("dialog", { name: "标签颜色", exact: true })
+          .getByRole("button", { name: "选择 blue-500 颜色", exact: true });
         await swatch.focus();
         await expect(swatch).toBeFocused();
         await page.keyboard.press("Enter");
@@ -121,6 +124,218 @@ test("安全 Album 编辑器覆盖四主题、窄屏、断点和全屏焦点", a
   expect(await input.evaluate((element) => element.scrollTop)).toBe(before);
   expect(await preview.evaluate((element) => element.scrollTop)).toBe(previewBefore);
   expect(businessRequests).toEqual([]);
+});
+
+test("Milkdown 富文本沿用 Markdown 草稿并支持窄屏全屏", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/album?component=blog-editor");
+  const frame = page.locator(".blog-editor-frame").first();
+  const rich = frame.getByRole("textbox", { name: "Markdown 富文本编辑器", exact: true });
+  const source = frame.getByRole("textbox", { name: "Markdown 正文", exact: true });
+  const sourceMode = frame.getByRole("button", { name: "源码", exact: true });
+  const richMode = frame.getByRole("button", { name: "富文本", exact: true });
+  const toolbar = frame.getByRole("toolbar", { name: "格式工具栏", exact: true });
+  const paragraph = "修改这里，停下 1 秒后保存。";
+
+  await expect(rich.getByRole("heading", { name: "编辑与预览", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await sourceMode.click();
+  const original =
+    "## 编辑与预览\n\n修改这里，停下 1 秒后保存。\n\n```ts\n  const local = true;  \n```";
+  await expect(source).toHaveValue(original);
+  await richMode.click();
+  await expect(rich.getByText(paragraph, { exact: true })).toBeVisible();
+  await sourceMode.click();
+  await expect(source).toHaveValue(original);
+  await richMode.click();
+
+  await rich.getByText(paragraph, { exact: true }).click();
+  await toolbar.getByRole("button", { name: "段落样式", exact: true }).press("Enter");
+  await toolbar.getByRole("button", { name: "标题 3", exact: true }).press("Enter");
+  const heading = rich.getByRole("heading", { name: paragraph, level: 3, exact: true });
+  await expect(heading).toBeVisible();
+  await heading.click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await toolbar.getByRole("button", { name: "加粗", exact: true }).click();
+  await expect(heading.locator("strong")).toHaveText(paragraph);
+  await sourceMode.click();
+  await expect(source).toHaveValue(original.replace(paragraph, `### **${paragraph}**`));
+  await expect(frame.getByRole("status").filter({ hasText: "草稿已保存" })).toBeVisible();
+  await richMode.click();
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await frame.getByRole("button", { name: "全屏", exact: true }).click();
+  await expect(frame).toHaveAttribute("role", "dialog");
+  await expect(heading).toBeVisible();
+  const headingStyles = toolbar.getByRole("button", { name: "段落样式", exact: true });
+  await headingStyles.click();
+  await expect(toolbar.getByRole("button", { name: "标题 3", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(headingStyles).toHaveAttribute("aria-expanded", "false");
+  await expect(frame).toHaveAttribute("role", "dialog");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
+    true
+  );
+
+  await frame.getByRole("button", { name: "预览", exact: true }).click();
+  await expect(
+    frame.locator(".preview-part").getByRole("heading", { name: paragraph })
+  ).toBeVisible();
+  await frame.getByRole("button", { name: "编辑", exact: true }).click();
+  await expect(heading).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("button", { name: "全屏", exact: true })).toBeFocused();
+});
+
+test("Milkdown 遇到旧图片 Markdown 时保留原文并返回源码", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/album?component=blog-editor");
+  const frame = page.locator(".blog-editor-frame").first();
+  const source = frame.getByRole("textbox", { name: "Markdown 正文", exact: true });
+  await expect(frame).toBeVisible({ timeout: 30_000 });
+  await frame.getByRole("button", { name: "源码", exact: true }).click();
+  const legacy = '# 旧文章\n\n![旧图](/fixture-only-image.png "图注")  \n\n保留原文。\n';
+  await source.fill(legacy);
+  await frame.getByRole("button", { name: "富文本", exact: true }).click();
+  await expect(frame.getByRole("alert").filter({ hasText: /源码/ })).toBeVisible();
+  await expect(source).toHaveValue(legacy);
+  await expect(
+    frame.getByRole("textbox", { name: "Markdown 富文本编辑器", exact: true })
+  ).toHaveCount(0);
+});
+
+test("Milkdown 首次编辑清空旧正文时写回空 Markdown", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/album?component=blog-editor");
+  const frame = page.locator(".blog-editor-frame").first();
+  const rich = frame.getByRole("textbox", { name: "Markdown 富文本编辑器", exact: true });
+  const heading = rich.getByRole("heading", { name: "编辑与预览", exact: true });
+  await expect(heading).toBeVisible({ timeout: 30_000 });
+  await heading.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await expect(heading).toHaveCount(0);
+  await frame.getByRole("button", { name: "源码", exact: true }).click();
+  await expect(frame.getByRole("textbox", { name: "Markdown 正文", exact: true })).toHaveValue("");
+});
+
+test("标签色板保留全部色值，窄屏和全屏编辑可选色", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/album?component=blog-editor");
+  const frame = page.locator(".blog-editor-frame").first();
+  const name = frame.getByRole("textbox", { name: "标签名称", exact: true });
+  const trigger = frame.getByRole("button", { name: "选择标签颜色", exact: true });
+  const confirm = frame.getByRole("button", { name: "确认标签", exact: true });
+  const close = frame.getByRole("button", { name: "收起标签编辑", exact: true });
+  const palette = page.getByRole("dialog", { name: "标签颜色", exact: true });
+  const families = palette.getByRole("button", { name: /^选择色系 / });
+  const tones = palette.getByRole("button", { name: /^选择 [a-z]+-\d+ 颜色$/ });
+
+  await expect(frame).toBeVisible({ timeout: 30_000 });
+  await frame.getByRole("button", { name: "编辑标签", exact: true }).click();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveCSS("height", "32px");
+  await expect(name).toHaveCSS("box-shadow", /inset/);
+  for (const button of [trigger, confirm, close]) {
+    await expect(button).toHaveAttribute("data-size", "icon");
+    await expect(button).toHaveCSS("width", "32px");
+    await expect(button).toHaveCSS("height", "32px");
+    await expect(button).not.toHaveCSS("box-shadow", "none");
+  }
+  await expect
+    .poll(async () => {
+      const [field, color, submit] = await Promise.all([
+        name.boundingBox(),
+        trigger.boundingBox(),
+        confirm.boundingBox(),
+      ]);
+      return Boolean(
+        field &&
+        color &&
+        submit &&
+        Math.abs(field.y - color.y) < 1 &&
+        Math.abs(color.y - submit.y) < 1 &&
+        field.x >= 0 &&
+        submit.x + submit.width <= 320
+      );
+    })
+    .toBe(true);
+
+  async function checkBounds() {
+    await expect(palette).toBeVisible();
+    await expect
+      .poll(() =>
+        palette.evaluate((element) => {
+          const bounds = element.getBoundingClientRect();
+          return (
+            bounds.left >= -1 &&
+            bounds.top >= -1 &&
+            bounds.right <= window.innerWidth + 1 &&
+            bounds.bottom <= window.innerHeight + 1
+          );
+        })
+      )
+      .toBe(true);
+    await expect(palette).not.toHaveCSS("box-shadow", "none");
+  }
+
+  await trigger.press("Enter");
+  await checkBounds();
+  await expect(families).toHaveCount(21);
+  await expect(families.first()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(families.nth(1)).toBeFocused();
+  const availableColors = new Set<string>();
+  for (const family of await families.all()) {
+    await family.click();
+    await expect(tones).toHaveCount(8);
+    const labels = await tones.evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute("aria-label"))
+    );
+    for (const label of labels) {
+      if (label) availableColors.add(label);
+    }
+  }
+  expect(availableColors.size).toBe(168);
+  await palette.getByRole("button", { name: "选择 rose-950 颜色", exact: true }).click();
+  await expect(palette).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  const fullscreen = frame.getByRole("button", { name: "全屏", exact: true });
+  for (const [width, height, theme] of [
+    [320, 420, "Light"],
+    [320, 568, "Dark"],
+    [1280, 900, "Sugar"],
+    [1280, 900, "Warm"],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: height === 420 ? "reduce" : "no-preference" });
+    await page.getByRole("radio", { name: theme, exact: true }).first().click();
+    await fullscreen.click();
+    await trigger.click();
+    await checkBounds();
+    if (height === 420) await expect(palette).toHaveCSS("animation-name", "none");
+    await expect(
+      palette.getByRole("button", { name: "选择 rose-950 颜色", exact: true })
+    ).toHaveAttribute("aria-pressed", "true");
+    await palette.getByRole("button", { name: "选择色系 玫红", exact: true }).click();
+    const lastTone = palette.getByRole("button", { name: "选择 rose-950 颜色", exact: true });
+    await lastTone.scrollIntoViewIfNeeded();
+    await expect(lastTone).toBeInViewport({ ratio: 0.95 });
+    if (width === 320 && height === 420)
+      await page.screenshot({ path: info.outputPath("palette-fullscreen-320.png") });
+    await lastTone.focus();
+    await page.keyboard.press("Escape");
+    await expect(palette).toBeHidden();
+    await expect(frame).toHaveAttribute("data-fullscreen", "true");
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(fullscreen).toBeFocused();
+  }
 });
 
 declare global {
@@ -202,7 +417,10 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       await page.setViewportSize({ width, height: width === 320 ? 844 : 900 });
       for (const theme of ["Light", "Dark", "Sugar", "Warm"]) {
         await page.getByRole("radio", { name: theme, exact: true }).first().click();
-        await page.getByRole("button", { name: "删除草稿", exact: true }).first().click();
+        await page
+          .getByRole("button", { name: /^删除草稿：/ })
+          .first()
+          .click();
         await checkOpenDialog(`删除草稿/${width}/${theme}`);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true
@@ -216,6 +434,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await scenario.selectOption("版本冲突");
     const frame = page.locator(".blog-editor-frame").first();
+    await frame.getByRole("button", { name: "源码", exact: true }).click();
     const input = frame.getByLabel("Markdown 正文", { exact: true });
     const content = "保留本页内容，检查全屏内的冲突确认框。";
     await input.fill(content);

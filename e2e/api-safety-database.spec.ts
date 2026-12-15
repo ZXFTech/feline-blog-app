@@ -50,7 +50,7 @@ test("covers: AC-3, private Todo reads and Blog mutations enforce resource owner
     ).toBeVisible();
     await expect(page.getByText(`${marker}-foreign`, { exact: true })).toHaveCount(0);
 
-    await page.goto(`/blog/edit/${foreignBlog.id}`);
+    await page.goto(`/saas/blog/edit/${foreignBlog.id}`);
     await page
       .getByPlaceholder("无标题")
       .and(page.locator(":enabled"))

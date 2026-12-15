@@ -5,7 +5,7 @@
 
 ## Summary
 
-所有 Route Handler 和 Server Action 使用同一套输入、身份、权限、结果和日志规则。公开文章保持公开，私人工作台只允许 ROOT 访问。修复保持现有成功数据结构，避免敏感字段、跨用户数据、重复计数和临时故障误判。
+所有 Route Handler 和 Server Action 使用同一套输入、身份、权限、结果和日志规则。文章可以公开访问，登录用户可以管理自己的待办。修复保持现有成功数据结构，避免敏感字段、跨用户数据、重复计数和临时故障误判。
 
 ## Requirements
 
@@ -27,7 +27,7 @@
 - **AC-8**: 邮箱最多 254 字符，密码最多 128 字符，用户名最多 50 字符，文章标题最多 191 字符，Todo 最多 500 字符，标签最多 50 字符，Prompt 内容不得超过数据库字段能力。
 - **AC-9**: 文章或 Todo 与标签的多步骤写入在一个 Prisma 事务内完成，失败时不留下孤立标签或部分关系更新。
 - **AC-10**: 点赞、收藏、Todo 软删除和番茄事件按目标状态幂等；重复请求不重复改变计数，不产生重复关系，也不会把计数降为负数。并发相反操作的最终状态以最后提交的事务为准。
-- **AC-11**: Todo 列表使用当前筛选条件，`total` 表示当前 ROOT 的全部未删除 Todo 数，`finished` 表示其中已完成的数量；博客总数与列表使用相同的内容搜索和软删除条件。
+- **AC-11**: Todo 列表使用当前筛选条件，`total` 表示当前登录用户的全部未删除 Todo 数，`finished` 表示其中已完成的数量；博客总数与列表使用相同的内容搜索和软删除条件。
 - **AC-12**: 文章详情和相邻文章忽略软删除记录；相邻顺序按 `(createdAt, id)`，`prev` 是最近的更早文章，`next` 是最近的更新文章。
 - **AC-13**: 认证失效与数据库临时故障保持可区分，番茄同步只把真实认证或输入失败标记为不可重试。
 - **AC-14**: 日志只记录操作名、错误类别、资源 ID 和用户 ID，不记录密码、令牌、正文、完整请求体或数据库内部错误给客户端。
@@ -111,7 +111,7 @@ export async function updateResource(input: unknown): Promise<ActionResult<Resou
 **Authentication and authorization**:
 
 - `resolveCurrentUser` 区分无令牌、无效令牌、用户不存在和数据库临时故障。
-- 日常记录读取和写入、Prompt 保存、Todo 与 Tag 操作只允许 ROOT。DailyStat 与 Prompt 是所有 ROOT 共享的私有资源，本次不承诺多个 ROOT 账号间的数据隔离。
+- 登录用户可读写自己的 Todo，并在 Todo 编辑器中读取自己的标签选项和保存标签。日常记录读取和写入、Prompt 保存、标签管理和博客标签选项只允许 ROOT。DailyStat 与 Prompt 由所有 ROOT 账号共享。
 - Prompt 没有公开或客户端读取接口。
 - Blog 创建和编辑只允许 ROOT，编辑查询同时包含文章归属条件。
 - 公开 Blog 读取不使用固定用户，也不要求登录。
@@ -160,8 +160,8 @@ export async function updateResource(input: unknown): Promise<ActionResult<Resou
 | ------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
 | User                      | owns Blog, Todo, Tag, interactions and PomodoroRecord | identity comes from verified JWT plus live user lookup                    |
 | Blog                      | `authorId` references User                            | public read uses safe projection; mutation checks ROOT and ownership      |
-| Todo                      | `userId` references User                              | ROOT private read and write with identical query scope                    |
-| Tag                       | `userId` references User                              | ROOT private access; preserve unique `userId + content`                   |
+| Todo                      | `userId` references User                              | authenticated owner can read and write their own records                  |
+| Tag                       | `userId` references User                              | authenticated owner can use their tags in Todo; preserve unique `userId + content` |
 | DailyStat                 | global unique date in current schema                  | shared by all ROOT accounts, ROOT private read and write                  |
 | Prompt                    | no user relation in current schema                    | shared by all ROOT accounts, ROOT only write, no read surface             |
 | BlogLike and BlogFavorite | relate Blog and User                                  | preserve unique `blogId + userId`; target state is idempotent             |
@@ -206,7 +206,8 @@ One coordinated code change, ordered as Tracer Bullet slices. Establish the shar
 | Authentication           | current user and role                      | token cookie claims confirmed by User lookup                                  |
 | Public Blog read         | article and public author                  | Blog row plus explicit User projection                                        |
 | Blog interaction state   | liked and favorite flags                   | current user ID plus unique interaction rows; false without a user            |
-| Todo and Tag operations  | owner scope                                | authenticated ROOT user ID                                                    |
+| Todo and Todo tag options | owner scope                                | authenticated user ID                                                         |
+| Tag management           | owner scope                                | authenticated ROOT user ID                                                    |
 | Daily operations         | access decision                            | authenticated live User role                                                  |
 | List totals              | total and finished counts                  | the same Prisma where object used by the visible list                         |
 | Adjacent Blog navigation | previous and next article                  | current article timestamp and ID plus visible Blog filter and stable ordering |
@@ -226,8 +227,8 @@ Compatibility means existing successful domain fields remain inside the returned
 | `GET /api/blog`           | search and order parser             | public                     | Blog list, tags and safe author projection       | HTTP mapping table                         |
 | `GET /api/tag`            | count and order parser              | ROOT                       | Tag projection and relation counts               | HTTP mapping table                         |
 | Blog actions              | Blog input parsers                  | public read, ROOT mutation | existing Blog views from explicit Prisma selects | `ActionResult`                             |
-| Todo actions              | Todo input parsers                  | ROOT                       | existing Todo views and defined totals           | `ActionResult`                             |
-| Tag actions               | Tag input parsers                   | ROOT                       | existing Tag views                               | `ActionResult`                             |
+| Todo actions              | Todo input parsers                  | authenticated owner        | existing Todo views and defined totals           | `ActionResult`                             |
+| Tag actions               | Tag input parsers                   | authenticated owner for Todo options, ROOT for other tag actions | existing Tag views | `ActionResult` |
 | Daily actions             | strict date and DailyStatus parsers | ROOT                       | existing DailyStat view                          | `ActionResult`                             |
 | Prompt save               | prompt list and platform parser     | ROOT                       | existing completion data                         | `ActionResult`                             |
 | Pomodoro actions          | existing Pomodoro parsers           | authenticated owner        | existing record and history views                | domain success states plus common failures |

@@ -43,7 +43,7 @@ async function assertPublicIdentity(page: Page): Promise<void> {
     await expect(page).toHaveTitle("neon cat");
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-cn");
     await expect(page.locator('a[href="/blog"]').first()).toBeVisible();
-    await expect(page.locator('a[href="/todo"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/saas/todo"]').first()).toBeVisible();
   }
 }
 

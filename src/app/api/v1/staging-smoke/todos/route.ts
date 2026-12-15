@@ -1,5 +1,5 @@
 import db from "@/db/client";
-import { hasTodoRoles } from "@/lib/auth/userAuth";
+import { hasRootRole } from "@/lib/auth/userAuth";
 import logger from "@/lib/logger/Logger";
 import { actionResponse } from "@/lib/response/ApiResponse";
 import { safeErrorContext } from "@/lib/server/error";
@@ -12,7 +12,7 @@ async function authorizeSmokeAccount() {
   if (process.env.STAGING_SMOKE_API_ENABLED !== "true") {
     return actionResponse.error("Not found", 404);
   }
-  const auth = await hasTodoRoles();
+  const auth = await hasRootRole();
   if (auth.status !== "success") return actionResponse.fromFailure(auth);
   if (!process.env.E2E_USER_ID || auth.data.id !== process.env.E2E_USER_ID) {
     return actionResponse.error("Forbidden", 403);

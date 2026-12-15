@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
-  hasTodoRoles: vi.fn(),
+  hasRootRole: vi.fn(),
   findMany: vi.fn(),
   updateMany: vi.fn(),
   logError: vi.fn(),
 }));
 
-vi.mock("@/lib/auth/userAuth", () => ({ hasTodoRoles: mocks.hasTodoRoles }));
+vi.mock("@/lib/auth/userAuth", () => ({ hasRootRole: mocks.hasRootRole }));
 vi.mock("@/db/client", () => ({
   default: { todo: { findMany: mocks.findMany, updateMany: mocks.updateMany } },
 }));
@@ -24,7 +24,7 @@ describe("staging smoke Todo cleanup", () => {
     process.env.STAGING_SMOKE_API_ENABLED = "true";
     process.env.E2E_USER_ID = "smoke-user";
     process.env.SMOKE_DATA_RETENTION_HOURS = "24";
-    mocks.hasTodoRoles.mockResolvedValue({
+    mocks.hasRootRole.mockResolvedValue({
       status: "success",
       data: { id: "smoke-user" },
     });
@@ -51,6 +51,16 @@ describe("staging smoke Todo cleanup", () => {
         take: 100,
       })
     );
+  });
+
+  it("requires ROOT even for the configured smoke account", async () => {
+    mocks.hasRootRole.mockResolvedValue({ status: "forbidden", message: "没有权限" });
+    const response = await GET(
+      new NextRequest(`https://stage.example.com/api/v1/staging-smoke/todos?prefix=${prefix}`)
+    );
+
+    expect(response.status).toBe(403);
+    expect(mocks.findMany).not.toHaveBeenCalled();
   });
 
   it("immediately cleans only the recorded ids for the current run", async () => {

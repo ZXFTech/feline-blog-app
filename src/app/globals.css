@@ -7,4 +7,5 @@
 @import "../design-system/feline/tailwind.css";
 @import "../themes/base/globals.css";
 @import "../themes/feline/globals.css";
+@import "../themes/feline/forai-list-controls.css";
 @import "./application.css";

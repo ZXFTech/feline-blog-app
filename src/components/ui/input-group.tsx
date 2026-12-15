@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const inputGroupVariants = cva(
-  "group/input-group relative flex w-full items-center bg-background text-foreground shadow-neu-inset-sm outline-none transition-shadow has-[textarea]:h-auto has-[textarea]:flex-col has-[textarea]:items-stretch focus-within:ring-2 focus-within:ring-primary/50 has-[[aria-invalid=true]]:ring-2 has-[[aria-invalid=true]]:ring-destructive/60 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50",
+  "group/input-group relative flex w-full items-center border border-input bg-background text-foreground shadow-neu-inset-sm outline-none transition-shadow has-[textarea]:h-auto has-[textarea]:flex-col has-[textarea]:items-stretch focus-within:ring-2 focus-within:ring-primary/50 has-[[aria-invalid=true]]:ring-2 has-[[aria-invalid=true]]:ring-destructive/60 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50",
   {
     variants: {
       size: {

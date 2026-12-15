@@ -31,3 +31,21 @@ it("queries 600 ms after the latest search input", () => {
     vi.useRealTimers();
   }
 });
+
+it("submits the typed search with an explicit sort and consumes the debounce", () => {
+  vi.useFakeTimers();
+  navigation.router.replace.mockClear();
+  try {
+    const { result } = renderHook(() => useListSearch({ delayMs: SEARCH_DEBOUNCE_MS }));
+    act(() => result.current.setContent("typed search"));
+    act(() => result.current.update({ orderBy: "asc", content: result.current.content }));
+    act(() => vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS));
+
+    expect(navigation.router.replace).toHaveBeenCalledExactlyOnceWith(
+      "/results?orderBy=asc&content=typed+search",
+      { scroll: false }
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});

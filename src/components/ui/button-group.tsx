@@ -8,6 +8,7 @@ const buttonGroupVariants = cva(
     "group/button-group flex w-fit items-stretch rounded-[var(--radius-btn-lg)] shadow-neu-raised-sm",
     "has-[>[data-slot=input-group]]:shadow-none has-[>[data-slot=input]]:bg-background has-[>[data-slot=input]]:shadow-neu-inset-sm",
     "[&>[data-slot=button]]:rounded-none [&>[data-slot=button]]:shadow-none [&>[data-slot=button]]:active:scale-100 [&>[data-slot=button]]:active:shadow-none",
+    "[&>:where([data-slot=button])]:border-0",
     "[&>[data-slot=input]]:rounded-none [&>[data-slot=input]]:border-0 [&>[data-slot=input]]:bg-transparent [&>[data-slot=input]]:shadow-none [&>[data-slot=input]]:focus-visible:ring-0",
     "[&>*]:focus-visible:z-10 [&>*]:focus-visible:ring-2 [&>*]:focus-visible:ring-ring/50",
   ],

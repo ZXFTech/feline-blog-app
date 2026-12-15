@@ -35,7 +35,7 @@
 - `APP_ENV=staging` 允许显式配置的固定 HTTPS `FELINE_PUBLIC_ORIGIN`，生产构建仍保留安全 Cookie；正式环境域名限制、严格 Origin 与 CSRF 校验不变，不从请求 Host 推导认证来源。完整用户中心 staging 接入仍需单独配置。
 - `/internal/ops/status` 先校验独立 `OPS_STATUS_READ_SECRET`，再读取数据库。仅允许精确路径、无查询参数且无 Origin 的 GET；未授权返回 404，已授权的其他方法返回 405，故障只返回固定 503 结果码，不记录驱动错误原文。
 - Vercel 来源地址仅信任合法的 `x-real-ip`，忽略其他转发别名；缺失或非法地址使用共同的未知来源限流桶，不跳过限流。
-- 组件统一复用 `src/components/ui` 的基础组件、`NeuSurface` 和 `NeuPanel`，并用 `cn` 合并类名，不要恢复已删除的旧 Neu 组件家族。
+- 组件统一复用 `src/components/ui` 的基础组件和 `NeuSurface`，并用 `cn` 合并类名，不要恢复已删除的旧 Neu 组件家族。页面容器和 `NeuPanel` 的选型遵循 [COMP-4](../design-system/guidelines/components/index.md#comp-4-容器选型)。
 - 修改主题、组件或布局时，按[设计规范索引](../design-system/guidelines/index.md)查阅适用条款和对应样式源码。
 - 新增或调整可视组件时同步维护 Album 注册表、对应的安全本地演示和覆盖审计；展示样例不得调用生产 Action、API 或真实用户数据。
 - Blog 详情、编辑预览与 Album 展示共用 `src/components/Blog/BlogMarkdown.tsx` 和 `CodeBlock.tsx`；排版、间距及复制与换行控件遵循 [spec 0012](../docs/specs/0012-blog-content-codeblock/index.md)，不要在消费端维护另一套正文或代码块规则。

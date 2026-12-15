@@ -6,6 +6,20 @@ import { describe, expect, it, vi } from "vitest";
 import { InputField } from "@/components/ui/input-field";
 
 describe("InputField", () => {
+  it("uses the input border token on standalone fields and the outer shell of composed fields", () => {
+    render(
+      <>
+        <InputField aria-label="独立输入" />
+        <InputField aria-label="带前缀输入" prefix="搜索" />
+      </>
+    );
+
+    expect(screen.getByRole("textbox", { name: "独立输入" })).toHaveClass("border", "border-input");
+    const grouped = screen.getByRole("textbox", { name: "带前缀输入" });
+    expect(grouped).toHaveClass("border-0");
+    expect(grouped.closest('[data-slot="input-group"]')).toHaveClass("border", "border-input");
+  });
+
   it("clears an uncontrolled value and restores focus", () => {
     const onClear = vi.fn();
     render(

@@ -13,7 +13,7 @@ import Icon, { type IconType } from "@/components/Icon";
  * reacts correctly across every theme (light / dark / sugar / warm).
  */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap font-sans font-semibold transition-[background-color,box-shadow,transform] outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-65 active:scale-[0.99] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:size-[1em]",
+  "group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap border border-border font-sans font-semibold transition-[background-color,box-shadow,transform] outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-65 active:scale-[0.99] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:size-[1em]",
   {
     variants: {
       variant: {

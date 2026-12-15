@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { InputControl } from "@/components/ui/hydration-controls";
 
 const inputVariants = cva(
-  "w-full min-w-0 bg-background text-foreground shadow-neu-inset-sm outline-none transition-shadow placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-destructive/60",
+  "w-full min-w-0 border border-input bg-background text-foreground shadow-neu-inset-sm outline-none transition-shadow placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-destructive/60",
   {
     variants: {
       size: {

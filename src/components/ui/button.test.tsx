@@ -66,6 +66,8 @@ describe("Button", () => {
     render(<Button>默认</Button>);
 
     expect(screen.getByRole("button", { name: "默认" })).toHaveClass(
+      "border",
+      "border-border",
       "hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]"
     );
   });

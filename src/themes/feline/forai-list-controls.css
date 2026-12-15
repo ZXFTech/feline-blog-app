@@ -1,0 +1,29 @@
+/* ForAI's Feline control surfaces, using the host theme's shadow tokens. */
+@layer components {
+  @media (forced-colors: none) {
+    @scope (:is(:root, [data-theme-preview])[data-design-theme="feline"] :is([data-forai-list-controls], [data-forai-tag-controls])) to ([data-theme-preview]) {
+      /* A button rendered through a floating surface can expose its trigger slot. */
+      :is(
+          [data-slot="button"],
+          [data-slot="pagination-button"],
+          [data-slot="tooltip-trigger"]:where(button),
+          [data-slot="popover-trigger"]:where(button)
+        ):where(
+          [data-variant="default"],
+          [data-variant="outline"],
+          [data-variant="secondary"],
+          [data-variant="destructive"]
+        ):where(:not(:disabled, [data-disabled], [aria-disabled="true"])) {
+        @apply shadow-neu-raised-sm;
+
+        &:active {
+          @apply shadow-neu-raised-pressed;
+        }
+      }
+
+      [data-slot="input"]:where(:not(:disabled, [data-disabled], [aria-disabled="true"])) {
+        @apply shadow-neu-inset-sm;
+      }
+    }
+  }
+}

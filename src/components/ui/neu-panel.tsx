@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { NeuSurface, type NeuSurfaceProps } from "@/components/ui/neu-surface";
 import { cn } from "@/lib/utils";
 
-const neuPanel = cva("", {
+const neuPanel = cva("border border-border", {
   variants: {
     density: {
       compact: "p-[var(--spacing-panel-inset-compact)] gap-[var(--spacing-panel-gap-compact)]",

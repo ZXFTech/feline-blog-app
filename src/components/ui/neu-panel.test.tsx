@@ -9,6 +9,8 @@ describe("NeuPanel", () => {
     render(<NeuPanel aria-label="内容面板">内容</NeuPanel>);
 
     expect(screen.getByLabelText("内容面板")).toHaveClass(
+      "border",
+      "border-border",
       "p-[var(--spacing-panel-inset-default)]",
       "gap-[var(--spacing-panel-gap-default)]",
       "flex",

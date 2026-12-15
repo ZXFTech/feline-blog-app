@@ -2,7 +2,7 @@
 
 ## PROJECT-1 显示偏好
 
-默认 Light。Dark、Sugar、Warm 使用现有配色和持久化值。三档密度限定于面板实例，适用 [SPACE-2](../foundations/spacing.md#space-2-局部面板密度)。
+默认 Light。Dark、Sugar、Warm 使用现有配色和持久化值。局部容器的间距适用 [SPACE-2](../foundations/spacing.md#space-2-局部面板密度)。
 
 ## PROJECT-2 番茄钟工作区
 
